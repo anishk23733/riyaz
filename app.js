@@ -258,6 +258,7 @@ function harmoniumVoice(midi, at) {
   const bass = sampledVoice(midi - 12, quick, at, SAMPLE_LEVEL * BASS_LEVEL, BASS_CENTS);
   return {
     setPitch(m, tc, a) { main.setPitch(m, tc, a); bass.setPitch(m - 12, tc, a); },
+    glideTo(m, d, a) { main.glideTo(m, d, a); bass.glideTo(m - 12, d, a); },
     jumpTo(m, a) { main.jumpTo(m, a); bass.jumpTo(m - 12, a); },
     articulate(a) { main.articulate(a); bass.articulate(a); },
     stop(f, a) { main.stop(f, a); bass.stop(f, a); },
@@ -300,6 +301,12 @@ async function decodeHarmonium() {
 // Each recording's true pitch (measured from its loop; they're a few cents sharp, by different amounts).
 const sampleHz = s => 440 * Math.pow(2, (s.midi - 69) / 12 + (s.cents || 0) / 1200);
 const rateFor = (m, s) => mtof(m) / sampleHz(s);
+// A meend's shape: leaves the note gently, moves through the middle, and lands exactly on the
+// new note at a set time (smootherstep: no jolt at either end). An exponential approach
+// (setTargetAtTime) never quite arrives: it hangs 10–30 cents off the note for the last part of
+// the slide, which is heard as the note going out of tune and creeping back.
+const glideShape = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * x * (x * (6 * x - 15) + 10);
+const GLIDE_STEP = 0.005; // spacing (s) of the scheduled points along a glide
 const SAMPLE_LEVEL = 1.18; // the files were saved at 0.85 of their level, for headroom
 const BASS_LEVEL = 0.62, BASS_CENTS = 2.5;
 const BLEND = 0.15;     // semitones either side of the switch point between two recordings where they're blended
@@ -352,11 +359,13 @@ function sampledVoice(midi, quick, at, LEVEL = SAMPLE_LEVEL, cents = 0) {
   out.connect(notesBus);
   const layers = new Map(); // recording index -> { src, g, pts: [[time, gain], ...] scheduled }
   let stopped = false;
-  // The pitch as scheduled: playbackRate approaches the target exponentially (setTargetAtTime),
-  // so the pitch at any moment is known exactly; new layers start at exactly that pitch.
-  let P = { t, v: midi, m: midi, tc: 1 };
+  // The pitch as scheduled, known exactly at any moment so new layers start at exactly that pitch:
+  // either a shaped glide that lands on the note after `dur` seconds (a meend), or, for following a
+  // finger, playbackRate approaching the target exponentially (setTargetAtTime, time constant tc).
+  let P = { t, v: midi, m: midi, tc: 1, dur: 0 };
   const pitchAt = tt => {
     if (tt <= P.t) return P.v;
+    if (P.dur) return P.v + (P.m - P.v) * glideShape((tt - P.t) / P.dur);
     const r0 = Math.pow(2, P.v / 12), r1 = Math.pow(2, P.m / 12);
     return 12 * Math.log2(r1 + (r0 - r1) * Math.exp(-(tt - P.t) / P.tc));
   };
@@ -386,10 +395,10 @@ function sampledVoice(midi, quick, at, LEVEL = SAMPLE_LEVEL, cents = 0) {
   // Glide every layer to pitch m (time constant tc) and crossfade the recordings along the way.
   // The blend follows the pitch curve itself (scheduled point by point), moving no faster than
   // XFADE per recording, and power-normalised, so there are no dips, flickers or blips.
-  function goTo(m, tc, first, at) {
+  function goTo(m, tc, first, at, dur = 0) {
     const tt = first ? t : when(at);
     const mNow = first ? m : pitchAt(tt);
-    P = { t: tt, v: mNow, m, tc: Math.max(tc, 1e-4) };
+    P = { t: tt, v: mNow, m, tc: Math.max(tc, 1e-4), dur: first ? 0 : dur };
     // current mix (as shares) -> path of mixes toward the target
     let a;
     if (first) a = sampleMix(m);
@@ -401,7 +410,7 @@ function sampledVoice(midi, quick, at, LEVEL = SAMPLE_LEVEL, cents = 0) {
     const aEnd = sampleMix(m);
     const times = [tt], path = [mixGains(a)];
     if (!first) {
-      const horizon = Math.min(6 * Math.max(tc, 0.003), 0.5), step = GAIN_STEP / XFADE;
+      const horizon = P.dur ? P.dur + GAIN_STEP : Math.min(6 * Math.max(tc, 0.003), 0.5), step = GAIN_STEP / XFADE;
       for (let k = 1; k < 400; k++) {
         const tk = tt + k * GAIN_STEP;
         const want = tk - tt <= horizon ? sampleMix(pitchAt(tk)) : aEnd;
@@ -427,7 +436,10 @@ function sampledVoice(midi, quick, at, LEVEL = SAMPLE_LEVEL, cents = 0) {
       const s = Harm.list[i];
       L.src.playbackRate.cancelScheduledValues(tt);
       L.src.playbackRate.setValueAtTime(rate(mNow, s), tt);
-      if (!first && tc > 0) L.src.playbackRate.setTargetAtTime(rate(m, s), tt, tc);
+      if (!first && P.dur) {
+        const n = Math.max(2, Math.ceil(P.dur / GLIDE_STEP));
+        for (let k = 1; k <= n; k++) L.src.playbackRate.linearRampToValueAtTime(rate(pitchAt(tt + P.dur * k / n), s), tt + P.dur * k / n);
+      } else if (!first && tc > 0) L.src.playbackRate.setTargetAtTime(rate(m, s), tt, tc);
       const g0 = first ? path[0][i] || 0 : gainAt(L, tt);
       L.g.gain.cancelScheduledValues(tt);
       L.g.gain.setValueAtTime(g0, tt);
@@ -469,7 +481,7 @@ function sampledVoice(midi, quick, at, LEVEL = SAMPLE_LEVEL, cents = 0) {
       L.src.stop(tt + STEP_XF + 0.05);
     }
     layers.clear();
-    P = { t: tt, v: m, m, tc: 1e-4 };
+    P = { t: tt, v: m, m, tc: 1e-4, dur: 0 };
     for (const [k, w] of Object.entries(mixGains(sampleMix(m)))) {
       const s = Harm.list[k], L = layerFor(+k, tt, s.st);
       L.src.playbackRate.setValueAtTime(rate(m, s), tt);
@@ -485,6 +497,8 @@ function sampledVoice(midi, quick, at, LEVEL = SAMPLE_LEVEL, cents = 0) {
 
   return {
     setPitch(m, tc, at) { if (!stopped) goTo(m, tc, false, at); },
+    // A meend: slide to m and land exactly on it `dur` seconds later.
+    glideTo(m, dur, at) { if (!stopped) goTo(m, 0, false, at, Math.max(dur, 0.01)); },
     jumpTo(m, at) { if (!stopped) jumpTo(m, at); },
     articulate(at) {
       if (stopped) return;
@@ -544,14 +558,25 @@ function synthVoice(midi, quick, at) {
   ng.gain.setTargetAtTime(0.012, t + 0.012, 0.05);
   nz.connect(nf).connect(ng).connect(g);
   nz.start(t);
-  let stopped = false;
+  let stopped = false, cur = midi; // cur: the note last aimed for
   return {
     setPitch(m, tc, at) {
       if (stopped) return;
       const tt = when(at), ff = mtof(m);
+      cur = m;
       for (const { o, ratio } of oscs) {
         o.frequency.cancelScheduledValues(tt);
         o.frequency.setTargetAtTime(ff * ratio, tt, tc);
+      }
+    },
+    glideTo(m, dur, at) {
+      if (stopped) return;
+      const tt = when(at), m0 = cur, n = Math.max(2, Math.ceil(dur / GLIDE_STEP));
+      cur = m;
+      for (const { o, ratio } of oscs) {
+        o.frequency.cancelScheduledValues(tt);
+        o.frequency.setValueAtTime(mtof(m0) * ratio, tt);
+        for (let k = 1; k <= n; k++) o.frequency.linearRampToValueAtTime(mtof(m0 + (m - m0) * glideShape(k / n)) * ratio, tt + dur * k / n);
       }
     },
     jumpTo(m, at) { this.setPitch(m, 0.002, at); },
@@ -966,7 +991,8 @@ const elFor = (i, off) => { const p = pads[i]; return !p.split ? p.el : off === 
 // middle holds the exact note and the pitch curves smoothly (slow–fast–slow) between pads,
 // so P→R in Yaman is one unbroken glide that brushes M and G on the way. The moment the
 // finger pauses, the pitch eases onto the nearest raga note, so it never rests off-raga.
-const HOLD = 0.1;           // while sliding, passing notes are only brushed (small hold), not stepped on
+const HOLD = 0.2;           // while sliding, the pitch rests briefly on each passing note and moves decisively between them
+const LAND_GLIDE = 0.06;  // when the finger stops, the pitch lands on the nearest note this fast (s)
 const MEEND_SMOOTH = 0.03;  // smoothing (s) — removes finger jitter; small so pitch stays with the finger
 const SETTLE_MS = 40;       // slow/still this long and the pitch locks onto the nearest note
 const SPEED_WINDOW = 60;    // ms of finger history used to judge speed
@@ -982,7 +1008,7 @@ function lockOn(tch, idx, off, p) {
   tch.lockIdx = idx;
   tch.slowSince = 0;
   tch.snapping = false;
-  tch.voice.setPitch(offMidi(idx, off), 0.005); // land exactly on the note, at once
+  tch.voice.glideTo(offMidi(idx, off), LAND_GLIDE); // land exactly on the note, quickly
   tch.idx = idx; tch.off = off;
   showHeld(tch, elFor(idx, off));
 }
@@ -1068,9 +1094,10 @@ stage.addEventListener('pointerdown', e => {
 // first, the sound jumps straight to the second finger's note. Only for a note held a moment
 // (PULL_MIN_HOLD_MS), so overlapping fingers in a fast taan still play separate notes.
 // Settings can switch the second finger to play its own note instead (chords).
-const PULL_MIN_HOLD_MS = 250, PULL_TC = 0.03, PULL_MIN_MS = 100, RELEASE_TC = 0.04;
+// Each pull is a meend that lands on the note: PULL_GLIDE (s) there, RELEASE_GLIDE back.
+const PULL_MIN_HOLD_MS = 250, PULL_GLIDE = 0.12, PULL_MIN_MS = 130, RELEASE_GLIDE = 0.16, PULL_STEP_GLIDE = 0.1;
 // Glide a voice to m — or, with Settings > Steps, change note without any glide.
-const moveVoice = (v, m, tc) => S.slide === 'steps' ? v.jumpTo(m) : v.setPitch(m, tc);
+const moveVoice = (v, m, dur) => S.slide === 'steps' ? v.jumpTo(m) : v.glideTo(m, dur);
 function pullHost(tch, idx, off) {
   let host = null;
   const now = performance.now();
@@ -1088,7 +1115,7 @@ function startPull(tch, host, idx, off) {
   tch.pullStart = performance.now();
   (host.pulls || (host.pulls = [])).push(tch);
   clearTimeout(host.returnTimer);
-  moveVoice(host.voice, offMidi(idx, off), PULL_TC);
+  moveVoice(host.voice, offMidi(idx, off), PULL_GLIDE);
   showHeld(tch, elFor(idx, off));
 }
 function endPull(tch) {
@@ -1102,7 +1129,7 @@ function endPull(tch) {
     if (!host.voice || !touches.has(host.id)) return;
     const other = host.pulls[host.pulls.length - 1];
     const target = other ? offMidi(other.idx, other.off) : offMidi(host.idx, host.off);
-    moveVoice(host.voice, target, other ? PULL_TC : RELEASE_TC);
+    moveVoice(host.voice, target, other ? PULL_GLIDE : RELEASE_GLIDE);
   }, wait);
 }
 
@@ -1142,7 +1169,7 @@ window.addEventListener('pointermove', e => {
     if (i === tch.idx && o === tch.off) return;
     tch.dir = Math.sign(i - tch.idx);
     tch.idx = i; tch.off = o;
-    moveVoice(tch.host.voice, offMidi(i, o), MEEND_SMOOTH);
+    moveVoice(tch.host.voice, offMidi(i, o), PULL_STEP_GLIDE);
     showHeld(tch, elFor(i, o));
     return;
   }
@@ -1190,7 +1217,7 @@ window.addEventListener('pointermove', e => {
       const off = variantOf(tch.idx, tch);
       if (off !== tch.off) {
         tch.off = off;
-        tch.voice.setPitch(offMidi(tch.idx, off), MEEND_SMOOTH * 1.5);
+        tch.voice.glideTo(offMidi(tch.idx, off), 0.1);
         showHeld(tch, elFor(tch.idx, off));
       }
       return;

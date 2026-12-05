@@ -164,8 +164,9 @@ const Lib = {
       this.voices.push(v);
       if (this.voices.length > 8) this.voices.shift();
     } else if (e.glide && !e.kan) {
-      // ~ a quick slide into the note; ~~ a slow meend that takes about two thirds of it
-      v.setPitch(midi, e.glide > 1 ? Math.max(0.05, dur * 0.2) : Math.min(0.09, dur * 0.25), t);
+      // ~ a quick slide into the note; ~~ a slow meend that takes about two thirds of it.
+      // Either way it lands exactly on the note at a set time, then stays there.
+      v.glideTo(midi, e.glide > 1 ? Math.max(0.2, dur * 0.65) : Math.min(0.22, Math.max(0.08, dur * 0.4)), t);
     } else if (startMidi === this.lastMidi) {
       v.articulate(t);
     } else {
@@ -175,14 +176,16 @@ const Lib = {
     else if (this.entry.gamak) {
       // gamak: struck from the note above and shaken down onto the note
       if (startMidi === this.lastMidi) v.articulate(t);
-      v.setPitch(midi, Math.min(0.025, dur * 0.12), t + dur * 0.3);
+      v.glideTo(midi, Math.min(0.08, dur * 0.3), t + dur * 0.3);
     }
     if (e.andolan) {
       // andolan: a slow, wide swing that dips below the note and comes back, about once a second
       const per = 0.9;
       let k = 0;
-      for (let x = t + 0.3; x < t + dur - per * 0.4; x += per / 2) v.setPitch(midi + (k++ % 2 ? 0.05 : -0.38), per * 0.16, x);
-      v.setPitch(midi, 0.04, Math.max(t + 0.3, t + dur - per * 0.3));
+      // (each half-swing is a smooth glide that turns round gently, like a voice)
+      let x = t + 0.3;
+      for (; x < t + dur - per * 0.75; x += per / 2) v.glideTo(midi + (k++ % 2 ? 0.05 : -0.38), per / 2, x);
+      if (k) v.glideTo(midi, Math.max(0.12, Math.min(per / 2, t + dur - x - 0.05)), x);
     }
     this.lastMidi = midi;
     // a gap after this note (a rest, or the end of the phrase): lift the key
