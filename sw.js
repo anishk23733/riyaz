@@ -1,5 +1,5 @@
 // Bump this when you change files so phones pick up the new version.
-const CACHE = 'riyaz-v52';
+const CACHE = 'riyaz-v53';
 
 const ASSETS = [
   './',
@@ -21,11 +21,11 @@ const ASSETS = [
   'icons/apple-touch-icon.png',
   'icons/favicon-32.png',
   'harmonium/samples.json',
-  // every semitone C2–D5 (the source has no F♯4)
+  // every semitone C2–D5
   ...['C2', 'Cs2', 'D2', 'Ds2', 'E2', 'F2', 'Fs2', 'G2', 'Gs2', 'A2', 'As2', 'B2',
       'C3', 'Cs3', 'D3', 'Ds3', 'E3', 'F3', 'Fs3', 'G3', 'Gs3', 'A3', 'As3', 'B3',
-      'C4', 'Cs4', 'D4', 'Ds4', 'E4', 'F4', 'G4', 'Gs4', 'A4', 'As4', 'B4',
-      'C5', 'Cs5', 'D5'].map(n => `harmonium/${n}.wav`),
+      'C4', 'Cs4', 'D4', 'Ds4', 'E4', 'F4', 'Fs4', 'G4', 'Gs4', 'A4', 'As4', 'B4',
+      'C5', 'Cs5', 'D5'].map(n => `harmonium/${n}.mp3`),
   'taals.js',
   'tabla/samples.json',
   ...['m_na1','m_na2','m_tin1','m_tin2','m_tin3','m_tun1','m_tun2','m_tun3','m_te1','m_te2','m_te3','m_te4','m_re1',

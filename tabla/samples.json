@@ -18,30 +18,30 @@
  },
  {
   "file": "m_tin1.wav",
-  "cls": "tas",
+  "cls": "tin",
   "drum": "d",
   "dur": 1.112,
   "src": "CC0 \u2014 mmiron, Freesound pack 8162",
   "hz": 280.0,
-  "note": "labelled \"tas\" in the source (likely a sustained Ta); kept but not used for Tin"
+  "note": "labelled \"tas\" in the source; its spectrum is an open Tin (2nd mode of the dayan ringing, like msarkar's Tin), so it is used for Tin: Tin and Dhin now come from the same dayan as Na and Dha"
  },
  {
   "file": "m_tin2.wav",
-  "cls": "tas",
+  "cls": "tin",
   "drum": "d",
   "dur": 1.4,
   "src": "CC0 \u2014 mmiron, Freesound pack 8162",
   "hz": 280.0,
-  "note": "labelled \"tas\" in the source (likely a sustained Ta); kept but not used for Tin"
+  "note": "labelled \"tas\" in the source; its spectrum is an open Tin (2nd mode of the dayan ringing, like msarkar's Tin), so it is used for Tin: Tin and Dhin now come from the same dayan as Na and Dha"
  },
  {
   "file": "m_tin3.wav",
-  "cls": "tas",
+  "cls": "tin",
   "drum": "d",
   "dur": 1.236,
   "src": "CC0 \u2014 mmiron, Freesound pack 8162",
   "hz": 280.0,
-  "note": "labelled \"tas\" in the source (likely a sustained Ta); kept but not used for Tin"
+  "note": "labelled \"tas\" in the source; its spectrum is an open Tin (2nd mode of the dayan ringing, like msarkar's Tin), so it is used for Tin: Tin and Dhin now come from the same dayan as Na and Dha"
  },
  {
   "file": "m_tun1.wav",

@@ -21,12 +21,11 @@ Notation: lowercase = komal (and `m` = shuddh Ma), uppercase = shuddha (and `M` 
 
 ## Credits
 
-Harmonium samples: recorded at the Euterpea Studio, Yale University, by Donya Quick —
-[Freesound #330410](https://freesound.org/people/donyaquick/sounds/330410/) (CC0).
-Cut into single notes by Nicholas Brosowsky in
-[tonejs-instruments](https://github.com/nbrosowsky/tonejs-instruments)
-([CC-BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
-For this app every semitone from C2 to D5 (the set has no F♯4) was resampled to 32 kHz mono, its bellows swells gently evened out, loudness-matched and given a seamless loop; its exact pitch was measured from the loop so it can be retuned precisely (files in `harmonium/`).
+Harmonium samples: a harmonium recorded at the Euterpea Studio, Yale University, by Donya Quick —
+[Freesound #330410](https://freesound.org/people/donyaquick/sounds/330410/) (CC0), taken from the full-length 96 kHz per-note files in
+[Hingemonium](https://github.com/Rocktopus101/Hingemonium) (Apache-2.0).
+For this app every semitone from C2 to D5 keeps about a second of its real attack, then a 3–3.6 s stretch of steady tone (its natural bellows movement kept) with a crossfaded loop chosen where both ends match; loudness-matched, its exact pitch measured from the loop so it can be retuned precisely, and saved as MP3 with a timing marker so the loop lands exactly in every browser (`tools/harmonium/`, files in `harmonium/`).
+The **bass reed** option (Settings) couples in the same key's reed an octave lower, a little quieter and a couple of cents apart, as on a 3-reed harmonium. **Room** (Settings, on by default) sends every instrument into a small room's reverberation (about 0.7 s, generated in the app); the dry sound is unchanged and has no added delay.
 
 Tanpura: no recordings. Each pluck comes from a physical model of a tanpura string
 (`tools/tanpura/tanpura.c`): a stiff string in two planes of motion whose vertical motion strikes
@@ -39,7 +38,7 @@ and measures each file's exact pitch (files in `tanpura/`). The app shifts each 
 semitone from the nearest file.
 
 Tabla samples (files in `tabla/`; each pluck trimmed, faded, loudness-matched, dayan tuning measured):
-- `m_*.wav`: "tabla bols" by mmiron — [Freesound pack 8162](https://freesound.org/people/mmiron/packs/8162/) (CC0).
+- `m_*.wav`: "tabla bols" by mmiron — [Freesound pack 8162](https://freesound.org/people/mmiron/packs/8162/) (CC0). Its sustained "tas" strokes (`m_tin*`) ring on the dayan's second mode like an open Tin, so they're used for Tin: Tin and Dhin come from the same drum as Na and Dha.
 - `s_*.wav`: "Tabla" by msarkar — [Freesound pack 3571](https://freesound.org/people/msarkar/packs/3571/),
   [Sampling+ 1.0](https://creativecommons.org/licenses/sampling+/1.0/). **These files may be shared only non-commercially, with credit**
   (they are not covered by the code's license).

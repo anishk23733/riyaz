@@ -62,7 +62,7 @@ function ragaInfo(r) {
 // =====================================================================
 // Settings (remembered)
 // =====================================================================
-const DEFAULTS = { taal: 'Teentaal', tablaVol: 0.8, bayanVol: 0.7, saPc: 1, saOct: 3, cents: 0, raga: 'Yaman', slide: 'glide', second: 'pull', first: null, extra: null, bpm: 80, balance: 60 };
+const DEFAULTS = { taal: 'Teentaal', tablaVol: 0.8, bayanVol: 0.7, saPc: 1, saOct: 3, cents: 0, raga: 'Yaman', slide: 'glide', second: 'pull', first: null, extra: null, bpm: 80, balance: 60, reeds: 'normal', room: 'room' };
 const S = Object.assign({}, DEFAULTS, (() => { try { return JSON.parse(localStorage.getItem('riyaz') || '{}'); } catch { return {}; } })());
 if (!ALL_RAGAS.has(S.raga)) S.raga = DEFAULTS.raga;
 if (S.first === 'auto') S.first = null;
@@ -93,7 +93,7 @@ const mtof = m => 440 * Math.pow(2, (m - 69) / 12 + S.cents / 1200);
 // =====================================================================
 // Audio engine
 // =====================================================================
-let ctx = null, master, notesBus, tanpuraBus, tablaBus, reedWave, reedBus, noiseBuf;
+let ctx = null, master, notesBus, tanpuraBus, tablaBus, reedWave, reedBus, noiseBuf, roomOut;
 
 function audio() {
   if (ctx && ctx.state !== 'closed') return ctx;
@@ -111,6 +111,20 @@ function audio() {
   notesBus = ctx.createGain(); notesBus.connect(master);
   tanpuraBus = ctx.createGain(); tanpuraBus.connect(master);
   tablaBus = ctx.createGain(); tablaBus.gain.value = S.tablaVol; tablaBus.connect(master);
+  // The room: every instrument also sends a little of itself into a small room's reverberation,
+  // as when they're played in a real room rather than straight into the ear. The dry sound
+  // is untouched (no added delay), so playing stays as immediate as before.
+  try {
+    const conv = ctx.createConvolver();
+    conv.normalize = false;
+    conv.buffer = roomIR(ctx);
+    roomOut = ctx.createGain(); roomOut.gain.value = S.room === 'dry' ? 0 : 1;
+    conv.connect(roomOut).connect(master);
+    for (const [bus, send] of [[notesBus, ROOM_SEND.notes], [tanpuraBus, ROOM_SEND.tanpura], [tablaBus, ROOM_SEND.tabla]]) {
+      const g = ctx.createGain(); g.gain.value = send;
+      bus.connect(g).connect(conv);
+    }
+  } catch (e) { console.warn('Room sound unavailable', e); }
   // --- Harmonium model ---
   // Free reeds vibrate like a narrow pulse: buzzy, with notches in the spectrum.
   const N = 80, real = new Float32Array(N), imag = new Float32Array(N), duty = 0.23;
@@ -139,6 +153,39 @@ function audio() {
   applyBalance();
   return ctx;
 }
+// A small, warm room (about 0.7 s of reverberation): a few early reflections off nearby walls,
+// then a diffuse tail that loses its highs faster than its lows, slightly different in each ear.
+const ROOM_SEND = { notes: 0.2, tanpura: 0.3, tabla: 0.17 };
+function roomIR(c) {
+  const sr = c.sampleRate, len = Math.round(sr * 1.3), ir = c.createBuffer(2, len, sr);
+  let seed = 12345;
+  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296 * 2 - 1; };
+  const rt = 0.72, pre = 0.006;
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch);
+    let lp = 0, e = 0;
+    for (let i = Math.round(pre * sr); i < len; i++) {
+      const t = i / sr - pre;
+      const a = 0.85 * Math.exp(-t / 0.18) + 0.12;           // the tail darkens as it decays
+      lp += a * (rnd() - lp);
+      const fadeIn = Math.min(1, t / 0.012);                 // diffuse part builds up over ~12 ms
+      d[i] = lp * Math.exp(-6.91 * t / rt) * fadeIn;
+      e += d[i] * d[i];
+    }
+    const taps = ch ? [[0.0091, 0.55], [0.0149, -0.4], [0.0213, 0.3], [0.0287, -0.22]] : [[0.0078, 0.55], [0.0131, -0.42], [0.0236, 0.3], [0.0311, -0.2]];
+    const norm = 1 / Math.sqrt(e || 1);
+    for (let i = 0; i < len; i++) d[i] *= norm;
+    for (const [tt, g] of taps) d[Math.round((pre + tt) * sr)] += g;
+    // overall: unit energy, so each send sets how loud the room is next to the dry sound
+    let e2 = 0;
+    for (let i = 0; i < len; i++) e2 += d[i] * d[i];
+    const n2 = 1 / Math.sqrt(e2);
+    for (let i = 0; i < len; i++) d[i] *= n2;
+  }
+  return ir;
+}
+function applyRoom() { if (roomOut) roomOut.gain.setTargetAtTime(S.room === 'dry' ? 0 : 1, ctx.currentTime, 0.05); }
+
 // ---------- Keeping audio alive on iPhone ----------
 // iOS can suspend, interrupt (calls, Siri, other apps, screen lock) or silently stall the
 // audio engine. We resume it on every touch, watch that its clock keeps moving, and if it
@@ -203,13 +250,38 @@ function harmoniumVoice(midi, at) {
   const nowMs = performance.now();
   const quick = nowMs - lastNoteOn < 300 || (typeof touches !== 'undefined' && touches.size > 1);
   lastNoteOn = nowMs;
-  return Harm.ready ? sampledVoice(midi, quick, at) : synthVoice(midi, quick, at);
+  if (!Harm.ready) return synthVoice(midi, quick, at);
+  const main = sampledVoice(midi, quick, at, SAMPLE_LEVEL, 0);
+  if (S.reeds !== 'bass') return main;
+  // Bass reed coupled in (as on a 3-reed harmonium): the same key's reed an octave lower,
+  // a touch quieter and tuned a couple of cents apart, so the two sets beat slowly together.
+  const bass = sampledVoice(midi - 12, quick, at, SAMPLE_LEVEL * BASS_LEVEL, BASS_CENTS);
+  return {
+    setPitch(m, tc, a) { main.setPitch(m, tc, a); bass.setPitch(m - 12, tc, a); },
+    jumpTo(m, a) { main.jumpTo(m, a); bass.jumpTo(m - 12, a); },
+    articulate(a) { main.articulate(a); bass.articulate(a); },
+    stop(f, a) { main.stop(f, a); bass.stop(f, a); },
+  };
 }
 
 // ---------- Recorded harmonium ----------
-// Samples: harmonium recorded at Yale's Euterpea Studio (Freesound #330410 by donyaquick, CC0),
-// cut into single notes by tonejs-instruments (CC-BY 3.0); loop points added for this app.
+// Samples: a harmonium recorded at Yale's Euterpea Studio (Freesound #330410 by donyaquick, CC0),
+// from the full-length 96 kHz per-note files in Hingemonium (github.com/Rocktopus101/Hingemonium,
+// Apache-2.0). Made by tools/harmonium/build.py: about 1 s of the real attack, then a 3–3.6 s
+// stretch of steady tone with a crossfaded loop, every semitone C2–D5, as MP3.
+// Each file starts with a single-sample click (the timing marker) and silence; it is never played,
+// but tells us how much padding this browser's MP3 decoder added, so loop points land exactly.
 const Harm = { list: [], raw: new Map(), ready: false };
+function harmPlace(s, b) {
+  const d = b.getChannelData(0), n = Math.min(d.length, Math.round(b.sampleRate * 0.045));
+  let k = 0;
+  for (let i = 1; i < n; i++) if (Math.abs(d[i]) > Math.abs(d[k])) k = i;
+  let shift = k / b.sampleRate - (s.marker || 0);
+  if (!(Math.abs(shift) < 0.04)) shift = 0;
+  s.ls = s.loopStart + shift; s.le = s.loopEnd + shift;
+  s.st = (s.steady || s.loopStart) + shift;  // where the tone is steady (fast notes start here)
+  s.t0 = (s.start || 0) + shift;             // just before the reed speaks (a phrase's first note)
+}
 async function loadHarmonium() {
   try {
     const list = await (await fetch('harmonium/samples.json')).json();
@@ -222,13 +294,14 @@ async function decodeHarmonium() {
   if (!Harm.list.length) return;
   Harm.ready = false;
   const c = audio();
-  await Promise.all(Harm.list.map(s => new Promise((ok, fail) => c.decodeAudioData(Harm.raw.get(s.file).slice(0), b => { s.buf = b; ok(); }, fail))));
+  await Promise.all(Harm.list.map(s => new Promise((ok, fail) => c.decodeAudioData(Harm.raw.get(s.file).slice(0), b => { harmPlace(s, b); s.buf = b; ok(); }, fail))));
   Harm.ready = Harm.list.every(s => s.buf);
 }
 // Each recording's true pitch (measured from its loop; they're a few cents sharp, by different amounts).
 const sampleHz = s => 440 * Math.pow(2, (s.midi - 69) / 12 + (s.cents || 0) / 1200);
 const rateFor = (m, s) => mtof(m) / sampleHz(s);
-const SAMPLE_LEVEL = 1.0;
+const SAMPLE_LEVEL = 1.18; // the files were saved at 0.85 of their level, for headroom
+const BASS_LEVEL = 0.62, BASS_CENTS = 2.5;
 const BLEND = 0.15;     // semitones either side of the switch point between two recordings where they're blended
 const XFADE = 0.03;     // a change of recording always takes at least this long (s): no phasey flicker, yet
                         // short enough that a recording isn't heard pitch-shifted far from its own note
@@ -268,13 +341,14 @@ function sampleWeights(m) {
   return Object.keys(g).map(k => [Harm.list[k], g[k]]);
 }
 
-function sampledVoice(midi, quick, at) {
+function sampledVoice(midi, quick, at, LEVEL = SAMPLE_LEVEL, cents = 0) {
   const c = audio(), t = Math.max(c.currentTime, at || 0);
+  const tune = Math.pow(2, cents / 1200), rate = (m, s) => rateFor(m, s) * tune;
   const when = a => Math.max(c.currentTime, a || 0); // every method takes an optional start time
   const out = c.createGain();
   // Onset: ~6 ms for fast taps (they start in the steady tone, so no thump); 15 ms for a phrase's first note
   out.gain.setValueAtTime(0, t);
-  out.gain.linearRampToValueAtTime(SAMPLE_LEVEL, t + (quick ? 0.006 : 0.015));
+  out.gain.linearRampToValueAtTime(LEVEL, t + (quick ? 0.006 : 0.015));
   out.connect(notesBus);
   const layers = new Map(); // recording index -> { src, g, pts: [[time, gain], ...] scheduled }
   let stopped = false;
@@ -300,7 +374,7 @@ function sampledVoice(midi, quick, at) {
     if (L) return L;
     const s = Harm.list[i];
     const src = c.createBufferSource();
-    src.buffer = s.buf; src.loop = true; src.loopStart = s.loopStart; src.loopEnd = s.loopEnd;
+    src.buffer = s.buf; src.loop = true; src.loopStart = s.ls; src.loopEnd = s.le;
     const g = c.createGain();
     g.gain.setValueAtTime(0, when);
     src.connect(g).connect(out);
@@ -347,13 +421,13 @@ function sampledVoice(midi, quick, at) {
         }
       }
     }
-    for (const w of path) for (const i in w) layerFor(+i, tt, first ? (quick ? Harm.list[i].steady || 0.35 : 0.01) : Harm.list[i].loopStart + Math.random() * 0.4);
+    for (const w of path) for (const i in w) layerFor(+i, tt, first ? (quick ? Harm.list[i].st : Harm.list[i].t0) : Harm.list[i].ls + Math.random() * 0.8);
     const tEnd = times[times.length - 1];
     for (const [i, L] of layers) {
       const s = Harm.list[i];
       L.src.playbackRate.cancelScheduledValues(tt);
-      L.src.playbackRate.setValueAtTime(rateFor(mNow, s), tt);
-      if (!first && tc > 0) L.src.playbackRate.setTargetAtTime(rateFor(m, s), tt, tc);
+      L.src.playbackRate.setValueAtTime(rate(mNow, s), tt);
+      if (!first && tc > 0) L.src.playbackRate.setTargetAtTime(rate(m, s), tt, tc);
       const g0 = first ? path[0][i] || 0 : gainAt(L, tt);
       L.g.gain.cancelScheduledValues(tt);
       L.g.gain.setValueAtTime(g0, tt);
@@ -388,7 +462,7 @@ function sampledVoice(midi, quick, at) {
       const g0 = gainAt(L, tt);
       clearTimeout(L.kill);
       L.src.playbackRate.cancelScheduledValues(tt);
-      L.src.playbackRate.setValueAtTime(rateFor(mNow, Harm.list[i]), tt);
+      L.src.playbackRate.setValueAtTime(rate(mNow, Harm.list[i]), tt);
       L.g.gain.cancelScheduledValues(tt);
       L.g.gain.setValueAtTime(g0, tt);
       for (let k = 1; k <= n; k++) L.g.gain.linearRampToValueAtTime(g0 * Math.cos(Math.PI / 2 * k / n), tt + STEP_XF * k / n);
@@ -397,8 +471,8 @@ function sampledVoice(midi, quick, at) {
     layers.clear();
     P = { t: tt, v: m, m, tc: 1e-4 };
     for (const [k, w] of Object.entries(mixGains(sampleMix(m)))) {
-      const s = Harm.list[k], L = layerFor(+k, tt, s.steady || s.loopStart);
-      L.src.playbackRate.setValueAtTime(rateFor(m, s), tt);
+      const s = Harm.list[k], L = layerFor(+k, tt, s.st);
+      L.src.playbackRate.setValueAtTime(rate(m, s), tt);
       const pts = [[tt, 0]];
       for (let j = 1; j <= n; j++) {
         const at = tt + STEP_XF * j / n, v = w * Math.sin(Math.PI / 2 * j / n);
@@ -416,16 +490,16 @@ function sampledVoice(midi, quick, at) {
       if (stopped) return;
       const tt = when(at);
       out.gain.cancelScheduledValues(tt);
-      out.gain.setValueAtTime(at ? SAMPLE_LEVEL : out.gain.value, tt);
-      out.gain.setTargetAtTime(SAMPLE_LEVEL * 0.55, tt, 0.003);
-      out.gain.setTargetAtTime(SAMPLE_LEVEL, tt + 0.011, 0.006);
+      out.gain.setValueAtTime(at ? LEVEL : out.gain.value, tt);
+      out.gain.setTargetAtTime(LEVEL * 0.55, tt, 0.003);
+      out.gain.setTargetAtTime(LEVEL, tt + 0.011, 0.006);
     },
     stop(fast, at) {
       if (stopped) return;
       stopped = true;
       const tt = when(at);
       out.gain.cancelScheduledValues(tt);
-      out.gain.setValueAtTime(at ? SAMPLE_LEVEL : out.gain.value, tt);
+      out.gain.setValueAtTime(at ? LEVEL : out.gain.value, tt);
       out.gain.setTargetAtTime(0, tt, fast ? 0.01 : 0.03);
       for (const L of layers.values()) { clearTimeout(L.kill); L.src.stop(tt + 0.4); }
     },
@@ -1807,6 +1881,14 @@ document.querySelectorAll('[data-cents]').forEach(b => {
 });
 document.querySelectorAll('[data-slide]').forEach(b => { b.onclick = () => { S.slide = b.dataset.slide; save(); renderSettings(); }; });
 document.querySelectorAll('[data-second]').forEach(b => { b.onclick = () => { S.second = b.dataset.second; save(); renderSettings(); }; });
+document.querySelectorAll('[data-reeds]').forEach(b => { b.onclick = () => { S.reeds = b.dataset.reeds; save(); renderSettings(); previewHarmonium(); }; });
+document.querySelectorAll('[data-room]').forEach(b => { b.onclick = () => { S.room = b.dataset.room; save(); renderSettings(); applyRoom(); }; });
+// A short Sa when the reeds change, so the difference can be heard straight away.
+function previewHarmonium() {
+  unlock();
+  const t = ctx.currentTime + 0.03, v = harmoniumVoice(saMidi(), t);
+  v.stop(false, t + 0.9);
+}
 // Tanpura string chips: the raga's usual choice is marked with a dot.
 function renderStringChips() {
   const def = ragaTanpura(currentRaga());
@@ -1894,6 +1976,8 @@ function renderSettings() {
   $('centsVal').textContent = (S.cents > 0 ? '+' : '') + S.cents;
   document.querySelectorAll('[data-slide]').forEach(b => b.classList.toggle('sel', b.dataset.slide === S.slide));
   document.querySelectorAll('[data-second]').forEach(b => b.classList.toggle('sel', b.dataset.second === S.second));
+  document.querySelectorAll('[data-reeds]').forEach(b => b.classList.toggle('sel', b.dataset.reeds === S.reeds));
+  document.querySelectorAll('[data-room]').forEach(b => b.classList.toggle('sel', b.dataset.room === S.room));
   renderStringChips();
   $('bpmVal').textContent = S.bpm;
   $('balance').value = S.balance;
