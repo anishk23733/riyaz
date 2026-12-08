@@ -1,11 +1,12 @@
 'use strict';
-/* global $, S, ctx, audio, unlock, saMidi, mtof, info, currentRaga, LETTERS, SWARA_NAME, KIND, swaraText, clamp, Pitch, stage, layout */
+/* global $, S, save, ctx, audio, unlock, saMidi, mtof, info, currentRaga, LETTERS, SWARA_NAME, KIND, NOTE_NAMES, swaraText, clamp, Pitch, stage, layout */
 
 // =====================================================================
 // Sing: listens through the microphone and draws your voice's pitch as a line over the
 // raga's swaras, so you can see meend, andolan and how steadily you hold a note. Everything
 // sung in the session is kept: drag the trace to look back, and the notes you held are written
 // out as sargam (on the trace, and as a transcript along the top) — sing a song to find its notes.
+// The C D toggle relabels everything with note names (C3, D♯3…) instead: a note finder.
 // =====================================================================
 const SING_SECONDS = 8;   // time across the screen
 const KEEP_POINTS = 65000; // history kept (~15 minutes of singing)
@@ -289,6 +290,27 @@ const Sing = {
     return swaraText(LETTERS[off], Math.floor(n / 12));
   },
 
+  // Note names instead of swaras (the C D toggle).
+  notesMode() { return S.singAxis === 'notes'; },
+  setAxis(axis) {
+    S.singAxis = axis === 'notes' ? 'notes' : 'swaras';
+    save();
+    this.axisUi();
+    this.notesVer++;
+  },
+  axisUi() {
+    document.querySelectorAll('#singAxis [data-axis]').forEach(b => b.classList.toggle('sel', b.dataset.axis === (this.notesMode() ? 'notes' : 'swaras')));
+  },
+  // A pitch in cents above your Sa as a Western note (equal temperament, A4 = 440 Hz),
+  // so fine-tuning Sa doesn't move the note names.
+  west(c) {
+    const midi = 69 + (c + this.saRef()) / 100, m = Math.round(midi), pc = ((m % 12) + 12) % 12;
+    return { m, name: NOTE_NAMES[pc] + (Math.floor(m / 12) - 1), dev: Math.round((midi - m) * 100), c: (m - 69) * 100 - this.saRef() };
+  },
+  // A held note's label: sargam, or the note name.
+  label(n) { return this.notesMode() ? this.west(n * 100).name : this.noteLabel(n); },
+  color(kind) { return this.notesMode() && kind === 'off' ? TRACE.raga : TRACE[kind]; },
+
   // The transcript along the top: every note you held, phrase by phrase.
   renderNotes() {
     if (this.shownVer === this.notesVer) return;
@@ -302,7 +324,7 @@ const Sing = {
     this.phrases = ph;
     const el = $('singNotes');
     el.innerHTML = ph.length
-      ? ph.map((p, i) => `<button class="sn-ph" data-ph="${i}">${p.notes.map(n => `<span${n.kind === 'off' ? ' class="off"' : ''}>${this.noteLabel(n.note)}</span>`).join(' ')}</button>`).join('')
+      ? ph.map((p, i) => `<button class="sn-ph" data-ph="${i}">${p.notes.map(n => `<span${n.kind === 'off' && !this.notesMode() ? ' class="off"' : ''}>${this.label(n.note)}</span>`).join(' ')}</button>`).join('')
       : '<span class="sn-empty">The notes you sing will be written here</span>';
     $('singClear').hidden = !ph.length;
     if (!this.view) el.scrollLeft = el.scrollWidth;
@@ -320,7 +342,7 @@ const Sing = {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
 
-    const gutter = 36, colW = clamp(W * 0.2, 120, 190), nowX = W - colW;
+    const gutter = this.notesMode() ? 44 : 36, colW = clamp(W * 0.2, 120, 190), nowX = W - colW;
     $('singRead').style.width = colW + 'px';
     const pps = (nowX - gutter) / SING_SECONDS;
     const tLive = this.liveT();
@@ -345,16 +367,32 @@ const Sing = {
     this.geo = { pps, span, H, nowX };
 
     // Swara lines: the raga's notes; Sa in saffron; faint hairlines for notes outside the raga.
+    // In note-name mode: every semitone, labelled C3, C♯3…, with C a little stronger.
     const r = currentRaga(), restNote = !this.view && this.hold && this.hold.rest ? this.hold.note : null;
-    g.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    const notes = this.notesMode(), saRef = this.saRef();
+    const restM = notes && restNote != null ? this.west(restNote * 100).m : null;
+    g.font = `600 ${notes ? 12 : 14}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
     g.textAlign = 'right';
     g.textBaseline = 'middle';
-    for (let n = Math.ceil((this.center - span / 2) / 100); n <= Math.floor((this.center + span / 2) / 100); n++) {
+    const restCol = () => (this.hold.kind === 'off' && !notes ? 'rgba(255, 107, 94, .6)' : 'rgba(242, 163, 58, .7)');
+    if (notes) {
+      const m0 = Math.ceil(69 + (this.center - span / 2 + saRef) / 100), m1 = Math.floor(69 + (this.center + span / 2 + saRef) / 100);
+      for (let m = m0; m <= m1; m++) {
+        const c = (m - 69) * 100 - saRef, y = Math.round(yOf(c)) + 0.5, pc = ((m % 12) + 12) % 12;
+        const rel = ((c % 1200) + 1200) % 1200, isSa = rel < 1 || rel > 1199, on = m === restM;
+        if (on) { g.strokeStyle = restCol(); g.lineWidth = 2; }
+        else if (isSa) { g.strokeStyle = 'rgba(242, 163, 58, .5)'; g.lineWidth = 1.5; }
+        else { g.strokeStyle = `rgba(236, 234, 228, ${pc === 0 ? 0.22 : NOTE_NAMES[pc].length > 1 ? 0.07 : 0.13})`; g.lineWidth = 1; }
+        g.beginPath(); g.moveTo(gutter, y); g.lineTo(nowX, y); g.stroke();
+        g.fillStyle = on ? TRACE.raga : isSa ? TRACE.raga : NOTE_NAMES[pc].length > 1 ? 'rgba(236, 234, 228, .4)' : 'rgba(236, 234, 228, .7)';
+        g.fillText(NOTE_NAMES[pc] + (Math.floor(m / 12) - 1), gutter - 5, y);
+      }
+    } else for (let n = Math.ceil((this.center - span / 2) / 100); n <= Math.floor((this.center + span / 2) / 100); n++) {
       const off = ((n % 12) + 12) % 12, y = Math.round(yOf(n * 100)) + 0.5;
       const isSa = off === 0, inR = this.inRaga(n), on = n === restNote;
       const letter = LETTERS[off];
       if (on) {
-        g.strokeStyle = this.hold.kind === 'off' ? 'rgba(255, 107, 94, .6)' : 'rgba(242, 163, 58, .7)'; g.lineWidth = 2;
+        g.strokeStyle = restCol(); g.lineWidth = 2;
       } else if (!inR) {
         g.strokeStyle = 'rgba(236, 234, 228, .05)'; g.lineWidth = 1;
       } else if (isSa) {
@@ -398,7 +436,7 @@ const Sing = {
       const p = this.pts[i];
       if (p.t > tNow + 0.2) break;
       const x = xOf(p.t), y = yOf(p.c);
-      const col = TRACE[p.kind];
+      const col = this.color(p.kind);
       if (prev && p.t - prev.p.t <= GAP) {
         if (col !== color) { flush(); g.beginPath(); g.strokeStyle = color = col; g.moveTo(prev.x, prev.y); }
         g.lineTo(x, y);
@@ -419,16 +457,16 @@ const Sing = {
     for (const n of this.notes) {
       if (n.end < tFrom) continue;
       if (n.start > tNow) break;
-      const x = Math.max(gutter + 2, xOf(n.start)), y = yOf(n.note * 100) - 7;
+      const x = Math.max(gutter + 2, xOf(n.start)), y = yOf(notes ? this.west(n.note * 100).c : n.note * 100) - 7;
       if (x - lastX < 16 && Math.abs(y - lastY) < 14) continue;
-      g.fillStyle = n.kind === 'off' ? TRACE.off : 'rgba(236, 234, 228, .85)';
-      g.fillText(this.noteLabel(n.note), x, y);
+      g.fillStyle = n.kind === 'off' && !notes ? TRACE.off : 'rgba(236, 234, 228, .85)';
+      g.fillText(this.label(n.note), x, y);
       lastX = x; lastY = y;
     }
     g.restore();
 
     if (live && !this.view) {
-      const y = yOf(live.c), col = TRACE[live.kind];
+      const y = yOf(live.c), col = this.color(live.kind);
       g.fillStyle = col;
       g.beginPath(); g.arc(nowX, y, 5.5, 0, 7); g.fill();
       g.globalAlpha = 0.25;
@@ -446,12 +484,22 @@ const Sing = {
     if (live) {
       const n = Math.round(live.c / 100), off = ((n % 12) + 12) % 12, dev = Math.round(live.c - n * 100);
       const inR = this.inRaga(n);
-      read.classList.toggle('off', !inR && !!this.hold && this.hold.rest);
       read.classList.remove('idle');
-      set('srSw', this.noteLabel(n));
-      set('srName', inR ? `${KIND[off]} ${SWARA_NAME[off]}`.trim() : `not in ${currentRaga().isFree ? 'raga' : currentRaga().name}`);
-      set('srCents', (dev > 0 ? '+' : dev < 0 ? '−' : '') + Math.abs(dev) + '¢');
-      $('srNeedle').style.left = (50 + clamp(dev, -50, 50)) + '%';
+      if (this.notesMode()) {
+        // Note finder: the note name, its cents and Hz, and the swara it is against your Sa.
+        const w = this.west(live.c), hz = 440 * Math.pow(2, live.a / 1200);
+        read.classList.remove('off');
+        set('srSw', w.name);
+        set('srName', `${this.noteLabel(n)} · ${hz.toFixed(1)} Hz`);
+        set('srCents', (w.dev > 0 ? '+' : w.dev < 0 ? '−' : '') + Math.abs(w.dev) + '¢');
+        $('srNeedle').style.left = (50 + clamp(w.dev, -50, 50)) + '%';
+      } else {
+        read.classList.toggle('off', !inR && !!this.hold && this.hold.rest);
+        set('srSw', this.noteLabel(n));
+        set('srName', inR ? `${KIND[off]} ${SWARA_NAME[off]}`.trim() : `not in ${currentRaga().isFree ? 'raga' : currentRaga().name}`);
+        set('srCents', (dev > 0 ? '+' : dev < 0 ? '−' : '') + Math.abs(dev) + '¢');
+        $('srNeedle').style.left = (50 + clamp(dev, -50, 50)) + '%';
+      }
       const h = this.hold;
       if (h && h.rest && h.lastT - h.start >= SHOW_HOLD) {
         const st = this.holdStats(h);
@@ -469,8 +517,9 @@ const Sing = {
     if (!msg && this.view) msg = 'Looking back · drag to move through what you sang · Live to return';
     else if (!msg && this.listening && !this.heard) msg = 'Sing “aa” on Sa. Earphones keep the tanpura out of the mic.';
     else if (!msg && this.lastHold) {
-      const L = this.lastHold, m = Math.round(L.mean);
-      msg = `Last held ${this.noteLabel(L.note)} ${L.dur.toFixed(1)} s · sat ${m > 0 ? '+' : m < 0 ? '−' : ''}${Math.abs(m)}¢ · wavered ±${Math.round(L.sd)}¢` + (L.inRaga ? '' : ' · not in the raga');
+      const L = this.lastHold, notes = this.notesMode(), w = this.west(L.note * 100 + L.mean);
+      const m = notes ? w.dev : Math.round(L.mean);
+      msg = `Last held ${notes ? w.name : this.noteLabel(L.note)} ${L.dur.toFixed(1)} s · sat ${m > 0 ? '+' : m < 0 ? '−' : ''}${Math.abs(m)}¢ · wavered ±${Math.round(L.sd)}¢` + (L.inRaga || notes ? '' : ' · not in the raga');
     }
     set('singMsg', msg);
   },
@@ -479,6 +528,8 @@ const Sing = {
 $('singBtn').onclick = () => Sing.toggle();
 $('singLive').onclick = () => Sing.live();
 $('singClear').onclick = () => Sing.clear();
+document.querySelectorAll('#singAxis [data-axis]').forEach(b => { b.onclick = () => Sing.setAxis(b.dataset.axis); });
+Sing.axisUi();
 $('singNotes').addEventListener('click', e => {
   const b = e.target.closest('[data-ph]');
   const ph = b && Sing.phrases[Number(b.dataset.ph)];

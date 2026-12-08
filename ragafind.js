@@ -1,6 +1,6 @@
 'use strict';
 /* global $, S, esc, clamp, OFF, LETTERS, SWARA_NAME, KIND, NOTE_NAMES, ALL_RAGAS, ragaInfo, tokens, thaatLabel,
-          saMidi, mtof, Sing, noteOf, saFromCents, setSa, showRagaInBrowser */
+          saMidi, mtof, Sing, changedTuning, showRagaInBrowser */
 
 // =====================================================================
 // Which raga? Sing freely (in Sing), then this names the swaras you held and shortlists the
@@ -16,6 +16,25 @@
 //    three-note turns, compared with each raga's aaroh, avaroh, pakad and phrases.
 // Several ragas share the same notes and differ only in how they move, so this is a shortlist.
 // =====================================================================
+
+// Name of a pitch in cents above A4 (440 Hz): nearest note, octave, cents off it.
+function noteOf(a) {
+  const midi = 69 + a / 100, m = Math.round(midi);
+  return { midi: m, pc: ((m % 12) + 12) % 12, oct: Math.floor(m / 12) - 1, dev: Math.round((midi - m) * 100), name: NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1) };
+}
+
+// Sa options in the app: C–B, octaves 2–4, fine tune ±50 cents.
+function saFromCents(a) {
+  const n = noteOf(a);
+  const oct = clamp(n.oct, 2, 4);
+  return { pc: n.pc, oct, dev: n.dev, moved: oct - n.oct, name: NOTE_NAMES[n.pc] + oct, heard: n.name };
+}
+
+// Set Sa (and redraw / retune everything that depends on it).
+function setSa(pc, oct, cents) {
+  S.saPc = pc; S.saOct = oct; S.cents = clamp(Math.round(cents), -50, 50);
+  changedTuning();
+}
 
 const RF = (() => {
   const HOLD_IN = 40, HOLD_OUT = 55, HOLD_MIN = 0.12, GAP = 0.09, PHRASE_GAP = 0.6, LONG = 0.6;
@@ -256,7 +275,7 @@ const Finder = {
       body = ranked.slice(0, 5).map(x => this.row(x)).join('');
       if (an.dur[0] < Math.max(0.25, 0.03 * an.total)) foot += `<div class="fp-warn">You hardly touched Sa, so you may be singing in another key. Try Guess Sa.</div>`;
       const off = Math.round(an.offset);
-      if (Math.abs(off) >= 25) foot += `<div class="fp-warn">You're singing about ${Math.abs(off)}¢ ${off > 0 ? 'sharp' : 'flat'} of your Sa, so some notes may sit between swaras. Try Guess Sa, or check your Sa with the note finder in Settings.</div>`;
+      if (Math.abs(off) >= 25) foot += `<div class="fp-warn">You're singing about ${Math.abs(off)}¢ ${off > 0 ? 'sharp' : 'flat'} of your Sa, so some notes may sit between swaras. Try Guess Sa, or tap C D to see which notes you're actually on.</div>`;
       foot += `<div class="fp-note">A shortlist, not a verdict. Several ragas share the same notes and differ in how the notes move, so check the top few by ear. Clear starts a fresh take.</div>`;
     } else {
       const guesses = RF.guessSa(an, this.ragas());

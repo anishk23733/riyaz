@@ -91,6 +91,9 @@
     <section id="singView" aria-label="Your pitch" hidden>
       <div class="sing-notes">
         <div id="singNotes" class="sn-list" aria-label="Notes you sang"></div>
+        <div id="singAxis" class="seg small-seg sn-axis" role="group" aria-label="Graph labels">
+          <button data-axis="swaras" aria-label="Label the graph in sargam">Sa Re</button><button data-axis="notes" aria-label="Label the graph with note names">C D</button>
+        </div>
         <button id="singFind" class="sn-btn find">Which raga?</button>
         <button id="singLive" class="sn-btn live" hidden>Live</button>
         <button id="singClear" class="sn-btn" hidden>Clear</button>
@@ -245,29 +248,6 @@
     </header>
     <div class="settings-body">
       <div class="col">
-        <div class="label-row">
-          <span class="label">Note finder</span>
-          <button id="nfBtn" class="hum-btn" aria-pressed="false" aria-controls="nfBox">
-            <svg width="15" height="15" viewBox="0 0 18 18" aria-hidden="true"><rect x="6.2" y="1.8" width="5.6" height="9.4" rx="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.6 8.6a5.4 5.4 0 0 0 10.8 0M9 14v2.4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
-            <span id="nfBtnText">Listen</span>
-          </button>
-        </div>
-        <!-- Note finder: names the note you sing, live (hum.js) -->
-        <div id="nfBox" class="hum-box" hidden>
-          <div id="nfLive" class="hum-live idle">
-            <div class="nf-col">
-              <div class="nf-top"><span id="nfNote" class="hum-note">–</span><span id="nfCents" class="hum-cents"></span></div>
-              <span class="sr-meter hum-meter" aria-hidden="true"><span class="sr-mid"></span><span id="nfNeedle" class="sr-needle"></span></span>
-              <span id="nfHz" class="muted small"></span>
-            </div>
-            <div class="nf-col nf-sw">
-              <span id="nfSw" class="nf-sw-big">–</span>
-              <span id="nfSwName" class="small"></span>
-              <span id="nfSwCents" class="muted small"></span>
-            </div>
-          </div>
-          <div id="nfMsg" class="hum-msg"></div>
-        </div>
         <div class="label">Your Sa</div>
         <div id="saGrid" class="sa-grid"></div>
         <div class="row">
@@ -361,7 +341,6 @@
   <script src="app.js"></script>
   <script src="pitch.js"></script>
   <script src="sing.js"></script>
-  <script src="hum.js"></script>
   <script src="ragafind.js"></script>
   <script src="phrases.js"></script>
   <script src="library.js"></script>

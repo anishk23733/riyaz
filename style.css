@@ -708,6 +708,8 @@ button:focus:not(:focus-visible) { outline: none; }
 .sn-ph .off { color: #ff6b5e; }
 .sn-empty { font-size: 13px; color: var(--muted); padding-left: 26px; }
 .sn-btn { flex: none; height: 28px; padding: 0 12px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); font-size: 13px; font-weight: 600; }
+.sn-axis { flex: none; height: 28px; }
+.sn-axis button { padding: 0 9px; white-space: nowrap; }
 .sn-btn.live { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 #singCanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .sing-read {
@@ -747,27 +749,6 @@ button:focus:not(:focus-visible) { outline: none; }
   #singView { margin-top: 6px; }
   .sr-sw { font-size: 42px; }
 }
-
-/* ---------- note finder (settings) ---------- */
-.label-row { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
-.label-row .label { margin-top: 0; }
-.hum-btn {
-  height: 30px; padding: 0 12px 0 9px; border-radius: 15px; border: 1px solid var(--line-2); background: var(--surface);
-  display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600;
-}
-.hum-btn[aria-pressed="true"] { background: var(--sa-bg); border-color: #6b4f24; color: var(--accent); }
-.hum-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); }
-.hum-live { display: flex; align-items: stretch; gap: 14px; transition: opacity .2s; }
-.hum-live.idle { opacity: .4; }
-.nf-col { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
-.nf-top { display: flex; align-items: baseline; gap: 8px; }
-.nf-sw { border-left: 1px solid var(--line-2); padding-left: 14px; }
-.nf-sw-big { font-size: 30px; font-weight: 600; line-height: 1.1; }
-.hum-note { font-size: 30px; font-weight: 600; line-height: 1.1; color: var(--accent); min-width: 64px; font-variant-numeric: tabular-nums; }
-.hum-cents { font-size: 15px; font-weight: 600; min-width: 44px; font-variant-numeric: tabular-nums; }
-.hum-meter { width: 100%; max-width: 160px; margin-top: 2px; }
-#nfHz, #nfSwCents { font-variant-numeric: tabular-nums; }
-.hum-msg { font-size: 13px; color: var(--muted); line-height: 1.35; min-height: 18px; font-variant-numeric: tabular-nums; }
 
 /* ---------- which raga? (sing) ---------- */
 .sn-btn.find.on { background: var(--sa-bg); border-color: #6b4f24; color: var(--accent); }
