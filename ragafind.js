@@ -256,7 +256,7 @@ const Finder = {
       body = ranked.slice(0, 5).map(x => this.row(x)).join('');
       if (an.dur[0] < Math.max(0.25, 0.03 * an.total)) foot += `<div class="fp-warn">You hardly touched Sa, so you may be singing in another key. Try Guess Sa.</div>`;
       const off = Math.round(an.offset);
-      if (Math.abs(off) >= 25) foot += `<div class="fp-warn">You're singing about ${Math.abs(off)}¢ ${off > 0 ? 'sharp' : 'flat'} of your Sa, so some notes may sit between swaras. Try Guess Sa, or set Sa by humming in Settings.</div>`;
+      if (Math.abs(off) >= 25) foot += `<div class="fp-warn">You're singing about ${Math.abs(off)}¢ ${off > 0 ? 'sharp' : 'flat'} of your Sa, so some notes may sit between swaras. Try Guess Sa, or check your Sa with the note finder in Settings.</div>`;
       foot += `<div class="fp-note">A shortlist, not a verdict. Several ragas share the same notes and differ in how the notes move, so check the top few by ear. Clear starts a fresh take.</div>`;
     } else {
       const guesses = RF.guessSa(an, this.ragas());

@@ -1,12 +1,14 @@
 'use strict';
-/* global $, S, NOTE_NAMES, clamp, audio, unlock, Pitch, Sing, Tanpura, Tabla, changedTuning, saMidi, mtof */
+/* global $, S, NOTE_NAMES, LETTERS, SWARA_NAME, KIND, swaraText, clamp, audio, unlock, Pitch, Sing, Tanpura, Tabla, changedTuning, saMidi, mtof */
 
 // =====================================================================
-// Hum to find Sa (Settings → Your Sa): hum a comfortable note steadily for a couple of
-// seconds; the app names it (note, octave and cents) and sets it as Sa with one tap.
+// Note finder (Settings → Note finder): sing or hum and it names the note as you go,
+// as a Western note (octave and cents) and as a swara against your Sa. Holding a note
+// for a moment leaves a summary of it: where it sat and how steady it was.
+// Also home to the pitch helpers ragafind.js uses (noteOf, saFromCents, setSa).
 // =====================================================================
 
-// Cents above A4 (440 Hz). Sa candidates and everything here work in these units.
+// Cents above A4 (440 Hz).
 const centsA4 = hz => 1200 * Math.log2(hz / 440);
 const median = xs => { const s = [...xs].sort((a, b) => a - b), n = s.length; return n ? (n % 2 ? s[(n - 1) >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
 
@@ -14,49 +16,6 @@ const median = xs => { const s = [...xs].sort((a, b) => a - b), n = s.length; re
 function noteOf(a) {
   const midi = 69 + a / 100, m = Math.round(midi);
   return { midi: m, pc: ((m % 12) + 12) % 12, oct: Math.floor(m / 12) - 1, dev: Math.round((midi - m) * 100), name: NOTE_NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1) };
-}
-
-// The estimator (pure: no DOM, no audio, so it can be tested on its own).
-// Feed it voiced frames; it keeps the current steady stretch and drops glitches.
-// A breath in the middle is fine as long as you come back to the same note.
-const HUM_NEED = 2.2;   // s of steady humming needed
-const HUM_JUMP = 70;    // cents away from the stretch's median = a different note
-const HUM_JUMP_FOR = 0.15; // s on the new note before the stretch restarts there
-function HumEst() {
-  let run = [], away = [], last3 = [], lastT = null, voiced = 0;
-  return {
-    push(t, hz) {
-      if (!(hz > 0)) return;
-      let a = centsA4(hz);
-      last3.push(a); if (last3.length > 3) last3.shift();
-      if (last3.length === 3) a = median(last3);
-      const dt = lastT == null ? 0 : Math.min(0.05, Math.max(0, t - lastT));
-      lastT = t;
-      if (run.length >= 8) {
-        const m = median(run.slice(-80).map(x => x.a));
-        if (Math.abs(a - m) > HUM_JUMP) {
-          if (away.length && t - away[away.length - 1].t > 0.06) away = []; // only an unbroken stretch counts
-          away.push({ t, a, dt });
-          if (away[away.length - 1].t - away[0].t >= HUM_JUMP_FOR) {
-            // moved to another note: start over from there
-            run = away; away = []; voiced = run.reduce((s, x) => s + x.dt, 0);
-          }
-          return;
-        }
-        away = [];
-      }
-      run.push({ t, a, dt });
-      voiced += dt;
-    },
-    gap() { last3 = []; lastT = null; away = []; },
-    state() {
-      const as = run.map(x => x.a), a = as.length ? median(as) : NaN;
-      const s = [...as].sort((x, y) => x - y);
-      const spread = s.length > 4 ? (s[Math.floor(s.length * 0.75)] - s[Math.floor(s.length * 0.25)]) / 2 : 0;
-      return { progress: Math.min(1, voiced / HUM_NEED), done: voiced >= HUM_NEED, a, spread, frames: run.length };
-    },
-    reset() { run = []; away = []; last3 = []; lastT = null; voiced = 0; },
-  };
 }
 
 // Sa options in the app: C–B, octaves 2–4, fine tune ±50 cents.
@@ -70,6 +29,55 @@ function saFromCents(a) {
 function setSa(pc, oct, cents) {
   S.saPc = pc; S.saOct = oct; S.cents = clamp(Math.round(cents), -50, 50);
   changedTuning();
+}
+
+const signed = d => (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + '¢';
+
+// A pitch (cents above A4) as a swara against the current Sa, fine tune included.
+function swaraOf(a) {
+  const saA = 1200 * Math.log2(mtof(saMidi()) / 440);
+  const c = a - saA, n = Math.round(c / 100), off = ((n % 12) + 12) % 12, oct = Math.floor(n / 12);
+  const saptak = oct <= -2 ? 'ati-mandra' : oct === -1 ? 'mandra' : oct === 1 ? 'taar' : oct >= 2 ? 'ati-taar' : '';
+  return { sw: swaraText(LETTERS[off], oct), name: `${KIND[off]} ${SWARA_NAME[off]}`.trim() + (saptak ? `, ${saptak}` : ''), dev: Math.round(c - n * 100), oct };
+}
+
+// Held-note tracker (pure: no DOM, no audio). Frames within HOLD_JUMP of the stretch's
+// median belong to it; a jump that lasts HOLD_JUMP_FOR, or a silence over HOLD_GAP, ends it.
+const HOLD_JUMP = 70, HOLD_JUMP_FOR = 0.12, HOLD_GAP = 0.3, HOLD_MIN = 0.6;
+function HoldTracker() {
+  let run = [], away = [], lastT = null, lastHeld = null;
+  const close = () => {
+    if (run.length > 4) {
+      const dur = run[run.length - 1].t - run[0].t;
+      if (dur >= HOLD_MIN) {
+        const as = run.map(x => x.a), s = [...as].sort((x, y) => x - y);
+        lastHeld = { a: median(as), dur, spread: (s[Math.floor(s.length * 0.75)] - s[Math.floor(s.length * 0.25)]) / 2 };
+      }
+    }
+    run = []; away = [];
+  };
+  return {
+    push(t, a) {
+      if (lastT != null && t - lastT > HOLD_GAP) close();
+      lastT = t;
+      if (run.length >= 6) {
+        const m = median(run.slice(-60).map(x => x.a));
+        if (Math.abs(a - m) > HOLD_JUMP) {
+          if (away.length && t - away[away.length - 1].t > 0.06) away = [];
+          away.push({ t, a });
+          if (t - away[0].t >= HOLD_JUMP_FOR) { const next = away; close(); run = next; }
+          return;
+        }
+        away = [];
+      }
+      run.push({ t, a });
+    },
+    // Called on unvoiced frames: a long enough silence closes the stretch.
+    quiet(t) { if (lastT != null && t - lastT > HOLD_GAP) { close(); lastT = null; } },
+    holding() { return run.length > 4 ? run[run.length - 1].t - run[0].t : 0; },
+    last() { return lastHeld; },
+    reset() { run = []; away = []; lastT = null; lastHeld = null; },
+  };
 }
 
 // Shared microphone opening, same as Sing: raw sound (no echo cancelling, noise suppression
@@ -95,16 +103,16 @@ async function openMicStream(say) {
   }
 }
 
-const Hum = {
-  on: false, stream: null, src: null, an: null, sink: null, data: null, raf: 0, est: null,
-  floor: 0.003, lastAnalysis: 0, result: null, resume: null,
+const NoteFinder = {
+  on: false, stream: null, src: null, an: null, sink: null, data: null, raf: 0,
+  floor: 0.003, lastAnalysis: 0, resume: null, recent: [], lastVoicedT: 0, hold: null, shownHeld: null,
 
   async open() {
     if (this.on) return;
     this.on = true;
-    this.result = null;
-    this.est = HumEst();
-    // Quiet the app while you hum: the tanpura and tabla would leak into the mic,
+    this.recent = []; this.shownHeld = null;
+    this.hold = HoldTracker();
+    // Quiet the app while it listens: the tanpura and tabla would leak into the mic,
     // and the Sing trace would compete for the microphone.
     this.resume = {
       sing: typeof Sing !== 'undefined' && Sing.listening,
@@ -128,23 +136,19 @@ const Hum = {
     this.sink = c.createGain(); this.sink.gain.value = 0;
     this.src.connect(this.an).connect(this.sink).connect(c.destination);
     this.data = new Float32Array(this.an.fftSize);
-    this.say('Hum or sing “aa” on the note you want as Sa, steadily, for a few seconds.');
+    this.say('Sing or hum any note.');
     this.raf = requestAnimationFrame(() => this.frame());
   },
 
-  stopMic() {
+  close() {
+    if (!this.on) return;
+    this.on = false;
     cancelAnimationFrame(this.raf);
     for (const n of [this.src, this.an, this.sink]) { try { n && n.disconnect(); } catch {} }
     this.src = this.an = this.sink = null;
     if (this.stream) this.stream.getTracks().forEach(t => t.stop());
     this.stream = null;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
-  },
-
-  close() {
-    if (!this.on) return;
-    this.on = false;
-    this.stopMic();
     this.ui();
     const r = this.resume || {};
     this.resume = null;
@@ -152,8 +156,6 @@ const Hum = {
     if (r.tabla && !Tabla.playing) Tabla.start();
     if (r.sing && Sing.on && !Sing.listening) Sing.listen();
   },
-
-  again() { this.close(); this.open(); },
 
   frame() {
     if (!this.on || !this.an) return;
@@ -164,69 +166,71 @@ const Hum = {
     const c = this.an.context;
     if (c.state !== 'running') return;
     this.an.getFloatTimeDomainData(this.data);
-    const p = Pitch.detect(this.data, c.sampleRate, 60, 1000);
+    const p = Pitch.detect(this.data, c.sampleRate, 60, 1500);
     this.floor = Math.max(0.0003, p.rms < this.floor ? this.floor * 0.6 + p.rms * 0.4 : this.floor * 1.0004);
     const voiced = p.hz > 0 && p.clarity >= 0.85 && p.rms >= Math.max(0.0015, this.floor * 2.2);
-    if (voiced) this.est.push(c.currentTime, p.hz); else this.est.gap();
-    const st = this.est.state();
-    $('humBar').style.width = Math.round(st.progress * 100) + '%';
-    if (voiced) this.showNote(centsA4(p.hz), true);
-    else $('humLive').classList.add('idle');
-    if (st.done) this.finish(st);
+    const t = c.currentTime;
+    if (voiced) {
+      if (t - this.lastVoicedT > 0.1) this.recent = [];
+      this.lastVoicedT = t;
+      const raw = centsA4(p.hz);
+      // A short running median keeps the reading from flickering on octave slips and consonants.
+      this.recent.push(raw); if (this.recent.length > 5) this.recent.shift();
+      const a = median(this.recent);
+      this.hold.push(t, a);
+      this.show(a);
+    } else {
+      this.hold.quiet(t);
+      $('nfLive').classList.add('idle');
+      $('nfNeedle').style.left = '50%';
+    }
+    this.footer();
   },
 
-  showNote(a, live) {
-    const n = noteOf(a);
-    $('humLive').classList.toggle('idle', false);
-    $('humNote').textContent = n.name;
-    $('humCents').textContent = (n.dev > 0 ? '+' : n.dev < 0 ? '−' : '±') + Math.abs(n.dev) + '¢';
-    $('humHz').textContent = (440 * Math.pow(2, a / 1200)).toFixed(1) + ' Hz';
-    if (live) $('humNeedle').style.left = (50 + clamp(n.dev, -50, 50)) + '%';
+  show(a) {
+    const set = (id, v) => { const el = $(id); if (el.textContent !== v) el.textContent = v; };
+    const n = noteOf(a), s = swaraOf(a);
+    $('nfLive').classList.remove('idle');
+    set('nfNote', n.name);
+    set('nfCents', signed(n.dev));
+    set('nfHz', (440 * Math.pow(2, a / 1200)).toFixed(1) + ' Hz');
+    $('nfNeedle').style.left = (50 + clamp(n.dev, -50, 50)) + '%';
+    set('nfSw', s.sw);
+    set('nfSwName', s.name);
+    set('nfSwCents', `${signed(s.dev)} against your Sa`);
   },
 
-  finish(st) {
-    this.stopMic();
-    const sa = saFromCents(st.a);
-    this.result = sa;
-    this.showNote(st.a, false);
-    $('humNeedle').style.left = (50 + clamp(sa.dev, -50, 50)) + '%';
-    $('humBar').style.width = '100%';
-    const wobble = st.spread > 25 ? ' Your note wavered a bit, so try again if it sounds off.' : '';
-    const octNote = sa.moved > 0 ? ` That's below the app's lowest Sa, so it's set an octave up (${sa.name}).`
-      : sa.moved < 0 ? ` That's above the app's highest Sa, so it's set an octave down (${sa.name}).` : '';
-    this.say(`You hummed ${sa.heard}, ${Math.abs(sa.dev)}¢ ${sa.dev >= 0 ? 'sharp' : 'flat'}.${octNote}${wobble}`);
-    const set = $('humSet'), exact = $('humSetExact');
-    set.hidden = false;
-    set.textContent = `Set Sa to ${sa.name}`;
-    exact.hidden = Math.abs(sa.dev) < 3;
-    exact.textContent = `${sa.name} ${sa.dev > 0 ? '+' : '−'}${Math.abs(sa.dev)}¢ exactly`;
-    $('humAgain').hidden = false;
+  // The line under the reading: the hold in progress, else the last note you held.
+  footer() {
+    const h = this.hold.holding();
+    if (h >= HOLD_MIN) { this.say(`Holding · ${h.toFixed(1)} s`); return; }
+    const L = this.hold.last();
+    if (L && L !== this.shownHeld) {
+      this.shownHeld = L;
+      const n = noteOf(L.a), s = swaraOf(L.a);
+      this.say(`Last held ${n.name} ${signed(n.dev)} · ${s.sw} ${signed(s.dev)} · ${L.dur.toFixed(1)} s · wavered ±${Math.round(L.spread)}¢`);
+    } else if (!L && !h) this.say('Sing or hum any note.');
   },
 
-  say(text) { const el = $('humMsg'); if (el) el.textContent = text; },
+  say(text) { const el = $('nfMsg'); if (el && el.textContent !== text) el.textContent = text; },
 
   ui() {
-    $('humBox').hidden = !this.on;
-    $('saGrid').hidden = this.on;
-    $('humBtn').setAttribute('aria-pressed', String(this.on));
-    if (this.on && !this.result) {
-      $('humSet').hidden = $('humSetExact').hidden = $('humAgain').hidden = true;
-      $('humBar').style.width = '0%';
-      $('humNote').textContent = '–'; $('humCents').textContent = ''; $('humHz').textContent = '';
-      $('humNeedle').style.left = '50%';
-      $('humLive').classList.add('idle');
+    $('nfBox').hidden = !this.on;
+    $('nfBtn').setAttribute('aria-pressed', String(this.on));
+    $('nfBtnText').textContent = this.on ? 'Stop' : 'Listen';
+    if (this.on) {
+      for (const id of ['nfCents', 'nfHz', 'nfSwName', 'nfSwCents']) $(id).textContent = '';
+      $('nfNote').textContent = '–'; $('nfSw').textContent = '–';
+      $('nfNeedle').style.left = '50%';
+      $('nfLive').classList.add('idle');
     }
   },
 };
 
-if (typeof document !== 'undefined' && document.getElementById('humBtn')) {
-  $('humBtn').onclick = () => (Hum.on ? Hum.close() : Hum.open());
-  $('humCancel').onclick = () => Hum.close();
-  $('humAgain').onclick = () => Hum.again();
-  $('humSet').onclick = () => { const r = Hum.result; if (r) { setSa(r.pc, r.oct, 0); Hum.close(); } };
-  $('humSetExact').onclick = () => { const r = Hum.result; if (r) { setSa(r.pc, r.oct, r.dev); Hum.close(); } };
+if (typeof document !== 'undefined' && document.getElementById('nfBtn')) {
+  $('nfBtn').onclick = () => (NoteFinder.on ? NoteFinder.close() : NoteFinder.open());
   // Leaving Settings stops listening.
-  document.querySelectorAll('#settings [data-close]').forEach(b => b.addEventListener('click', () => Hum.close()));
+  document.querySelectorAll('#settings [data-close]').forEach(b => b.addEventListener('click', () => NoteFinder.close()));
 }
 
-if (typeof module !== 'undefined') module.exports = { HumEst, noteOf, saFromCents, centsA4, median };
+if (typeof module !== 'undefined') module.exports = { HoldTracker, noteOf, saFromCents, centsA4, median };

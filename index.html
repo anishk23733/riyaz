@@ -246,29 +246,29 @@
     <div class="settings-body">
       <div class="col">
         <div class="label-row">
-          <span class="label">Your Sa</span>
-          <button id="humBtn" class="hum-btn" aria-pressed="false">
+          <span class="label">Note finder</span>
+          <button id="nfBtn" class="hum-btn" aria-pressed="false" aria-controls="nfBox">
             <svg width="15" height="15" viewBox="0 0 18 18" aria-hidden="true"><rect x="6.2" y="1.8" width="5.6" height="9.4" rx="2.8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.6 8.6a5.4 5.4 0 0 0 10.8 0M9 14v2.4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>
-            <span>Hum to find</span>
+            <span id="nfBtnText">Listen</span>
           </button>
         </div>
-        <div id="humBox" class="hum-box" hidden>
-          <div id="humLive" class="hum-live idle">
-            <span id="humNote" class="hum-note">–</span>
-            <span id="humCents" class="hum-cents"></span>
-            <span class="sr-meter hum-meter" aria-hidden="true"><span class="sr-mid"></span><span id="humNeedle" class="sr-needle"></span></span>
-            <span id="humHz" class="muted small"></span>
+        <!-- Note finder: names the note you sing, live (hum.js) -->
+        <div id="nfBox" class="hum-box" hidden>
+          <div id="nfLive" class="hum-live idle">
+            <div class="nf-col">
+              <div class="nf-top"><span id="nfNote" class="hum-note">–</span><span id="nfCents" class="hum-cents"></span></div>
+              <span class="sr-meter hum-meter" aria-hidden="true"><span class="sr-mid"></span><span id="nfNeedle" class="sr-needle"></span></span>
+              <span id="nfHz" class="muted small"></span>
+            </div>
+            <div class="nf-col nf-sw">
+              <span id="nfSw" class="nf-sw-big">–</span>
+              <span id="nfSwName" class="small"></span>
+              <span id="nfSwCents" class="muted small"></span>
+            </div>
           </div>
-          <div class="hum-prog" aria-hidden="true"><span id="humBar"></span></div>
-          <div id="humMsg" class="hum-msg"></div>
-          <div class="hum-actions">
-            <button id="humSet" class="btn primary small" hidden></button>
-            <button id="humSetExact" class="btn small" hidden></button>
-            <span class="grow"></span>
-            <button id="humAgain" class="btn small" hidden>Again</button>
-            <button id="humCancel" class="btn small">Cancel</button>
-          </div>
+          <div id="nfMsg" class="hum-msg"></div>
         </div>
+        <div class="label">Your Sa</div>
         <div id="saGrid" class="sa-grid"></div>
         <div class="row">
           <span class="row-label">Octave</span>
