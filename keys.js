@@ -16,6 +16,7 @@ const FOLLOW_AFTER = 4000; // ms after you scroll before the keyboard follows yo
 const Keys = {
   sa: null, appSa: null, open: false, an: null, lo: 0, count: 0, cells: [], last: 0, dataKey: '', cardsKey: '',
   play: null, // { name, voice, timer }
+  marks: new Map(), ver: 0, lastTap: null, // notes you're sure of: pitch class (C = 0) -> 'in' | 'out'
   touched: -1e9, place: true, // when you last scrolled it yourself; whether to scroll to the notes
 
   shown() { return S.singView === 'keys'; },
@@ -41,6 +42,8 @@ const Keys = {
   reset() {
     this.stop();
     this.place = true;
+    this.marks.clear();
+    this.ver++;
     this.dataKey = '';
     this.last = 0;
   },
@@ -54,7 +57,7 @@ const Keys = {
     if (this.appSa !== S.saPc) { this.appSa = S.saPc; this.sa = S.saPc; }
     const pts = Sing.pts, end = pts.length ? pts[pts.length - 1] : null;
     const cur = Sing.listening && end && Sing.liveT() - end.t < 0.25 && this.an ? 69 + Math.round((end.a - this.an.offset) / 100) : null;
-    const key = [pts.length, end ? end.t : 0, this.sa, this.open].join('|');
+    const key = [pts.length, end ? end.t : 0, this.sa, this.open, this.ver].join('|');
     if (key !== this.dataKey) {
       this.dataKey = key;
       // reference A4, so a note's number is semitones from A4, read where you actually sing
@@ -152,14 +155,58 @@ const Keys = {
       c.sw.textContent = LETTERS[off];
       c.sw.classList.toggle('sa', off === 0);
       c.sw.classList.toggle('sung', off !== 0 && s >= 0.3 && strong[off]);
+      const mark = this.marks.get(mod12(c.midi));
+      for (const el of [c.key, c.sw]) {
+        el.classList.toggle('mark-in', mark === 'in');
+        el.classList.toggle('mark-out', mark === 'out');
+      }
     }
     this.drawScale();
   },
 
+  // Tap: this note is definitely there (tap again to clear). Double tap: definitely not.
+  tap(pc) {
+    const now = performance.now(), double = this.lastTap && this.lastTap.pc === pc && now - this.lastTap.at < 350;
+    if (double) this.marks.set(pc, 'out');
+    else if (this.marks.has(pc)) this.marks.delete(pc);
+    else this.marks.set(pc, 'in');
+    this.lastTap = double ? null : { pc, at: now };
+    this.remark();
+  },
+  remark() {
+    this.stop();
+    this.ver++;
+    this.dataKey = '';
+    this.last = 0;
+  },
+
+  // Does a set of swaras (with Sa at pitch class `sa`) agree with every mark?
+  fits(has, sa) {
+    for (const [pc, v] of this.marks) if (has(mod12(pc - sa)) !== (v === 'in')) return false;
+    return true;
+  },
+
+  // What you sang, corrected by your marks: notes marked out never happened, notes marked in
+  // count even if they were barely (or not) heard.
+  marked() {
+    const an = this.an;
+    if (!this.marks.size) return an;
+    const dur = [...an.dur], out = new Set(), least = Math.max(1, an.total / 12);
+    for (const [pc, v] of this.marks) {
+      const i = mod12(pc - 9); // the finder counts from A
+      if (v === 'out') { out.add(i); dur[i] = 0; } else dur[i] = Math.max(dur[i], least);
+    }
+    const phrases = an.phrases.map(p => ({ ...p, notes: p.notes.filter(n => !out.has(mod12(n.n))) })).filter(p => p.notes.length);
+    const rest = x => x.map((v, i) => (out.has(i) ? 0 : v));
+    return { ...an, dur, long: rest(an.long), ends: rest(an.ends), phrases, total: dur.reduce((a, b) => a + b, 0) };
+  },
+
+  ragasFor(sa) { return Finder.ragas().filter(R => this.fits(i => R.all.has(i), sa)); },
+
   // Seconds on each swara, with Sa where the slider has it.
-  bySwara() {
+  bySwara(an = this.an) {
     const t = new Array(12).fill(0);
-    for (let i = 0; i < 12; i++) t[i] = this.an.dur[mod12(i + this.sa - 9)];
+    for (let i = 0; i < 12; i++) t[i] = an.dur[mod12(i + this.sa - 9)];
     return t;
   },
 
@@ -169,20 +216,22 @@ const Keys = {
   },
 
   drawScale() {
-    const ok = this.enough(), name = NOTE_NAMES[this.sa];
+    const ok = this.enough() || this.marks.size > 0, name = NOTE_NAMES[this.sa];
     let scale = 'sing a few notes to find the scale';
     if (ok) {
-      const t = this.bySwara();
-      const fit = THAATS.map(h => ({ h, w: h.scale.split(' ').reduce((a, l) => a + t[OFF[l]], 0) }));
+      const t = this.bySwara(this.marked());
+      const fit = THAATS.filter(h => { const set = new Set(h.scale.split(' ').map(l => OFF[l])); return this.fits(i => set.has(i), this.sa); })
+        .map(h => ({ h, w: h.scale.split(' ').reduce((a, l) => a + t[OFF[l]], 0) }));
       const top = Math.max(...fit.map(x => x.w)), ties = fit.filter(x => x.w > top - 0.05);
       // with only a few notes sung several thaats fit equally: say so
-      scale = ties.length === 1
+      scale = !ties.length ? 'no thaat fits your marks' : ties.length === 1
         ? `${ties[0].h.name} thaat${WESTERN[ties[0].h.name] ? ` · ${name} ${WESTERN[ties[0].h.name]}` : ''}`
         : `${ties.slice(0, 2).map(x => x.h.name).join(' or ')}${ties.length > 2 ? '…' : ''} thaat`;
     }
     $('kbSa').textContent = name;
     $('kbScale').textContent = scale;
     $('kbSet').hidden = this.sa === S.saPc;
+    $('kbUnmark').hidden = !this.marks.size;
     $('kbRagas').classList.toggle('on', this.open);
     $('keysStage').classList.toggle('open', this.open);
     this.drawCards(ok);
@@ -192,32 +241,37 @@ const Keys = {
     const el = $('kbCards');
     el.hidden = !this.open;
     if (!this.open) return;
-    let cards = [];
+    let cards = [], count = 0;
+    const sung = this.enough();
     if (ok) {
-      const { ranked } = RF.rank(this.an, mod12(this.sa - 9), Finder.ragas());
+      const list = this.ragasFor(this.sa);
+      count = list.length;
+      const { ranked } = RF.rank(this.marked(), mod12(this.sa - 9), list);
       cards = ranked.slice(0, 3).map(({ R, sc }) => ({
         r: R.r,
-        pct: Math.round((1 - sc.out) * 100),
-        why: sc.inUsed === R.size ? 'you sang all its notes' : `${R.size - sc.inUsed} of its notes not sung`,
+        pct: sung ? Math.round((1 - sc.out) * 100) : null,
+        why: !sung ? 'fits your marks' : sc.inUsed === R.size ? 'you sang all its notes' : `${R.size - sc.inUsed} of its notes not sung`,
       }));
     }
+    const hint = !this.marks.size ? 'Tap a note you’re sure of. Double-tap one that isn’t there.'
+      : count ? `${count} raga${count > 1 ? 's' : ''} fit your marks with this Sa` : 'No raga fits those marks with this Sa. Slide Sa, or clear a mark.';
     const playing = this.play && this.play.name;
-    const key = JSON.stringify([ok, playing, cards.map(c => [c.r.name, c.pct, c.why])]);
+    const key = JSON.stringify([ok, hint, playing, cards.map(c => [c.r.name, c.pct, c.why])]);
     if (key === this.cardsKey) return;
     this.cardsKey = key;
-    if (!ok) { el.innerHTML = '<div class="kb-empty">Sing a phrase, holding the notes a little: three different swaras at least.</div>'; return; }
+    if (!ok) { el.innerHTML = `<div class="kb-empty">Sing a phrase, holding the notes a little: three different swaras at least. ${esc(hint)}</div>`; return; }
     let i = 0;
     const line = str => esc(str).replace(/([SrRgGmMPdDnN])([.']?)/g, (_, l, o) => `<i data-i="${i++}">${l}${o === '.' ? '̣' : o === "'" ? '̇' : ''}</i>`);
     el.innerHTML = cards.map(c => {
       i = 0;
       const on = playing === c.r.name;
       return `<button class="kb-card${on ? ' on' : ''}" data-raga="${esc(c.r.name)}">
-        <span class="kb-card-top"><b>${esc(c.r.name)} · ${c.pct}%</b><em>${on ? '■ Stop' : '▶ Play'}</em></span>
+        <span class="kb-card-top"><b>${esc(c.r.name)}${c.pct == null ? '' : ` · ${c.pct}%`}</b><em>${on ? '■ Stop' : '▶ Play'}</em></span>
         <span class="kb-line">↑ ${line(c.r.aaroh)}</span>
         <span class="kb-line">↓ ${line(c.r.avaroh)}</span>
         <span class="kb-why">${esc(c.why)}</span>
       </button>`;
-    }).join('');
+    }).join('') + `<div class="kb-empty">${esc(hint)}</div>`;
     el.querySelectorAll('[data-raga]').forEach(b => {
       const r = cards.find(c => c.r.name === b.dataset.raga).r;
       b.onclick = () => (this.play && this.play.name === r.name ? this.stop() : this.playRaga(r));
@@ -278,10 +332,20 @@ const Keys = {
     this.last = 0;
   },
 
-  // Sa unknown: take the finder's best guess from where your phrases come to rest.
+  // Sa unknown: the Sa where the best raga (among those your marks allow) and your resting
+  // notes agree best.
   guess() {
-    if (!this.an || !this.enough()) return;
-    this.slide(RF.guessSa(this.an, Finder.ragas())[0].rot + 9);
+    if (!this.an || !(this.enough() || this.marks.size)) return;
+    const an = this.marked();
+    let best = null;
+    for (let sa = 0; sa < 12; sa++) {
+      const list = this.ragasFor(sa);
+      if (!list.length) continue;
+      const rot = mod12(sa - 9);
+      const s = RF.rank(an, rot, list).ranked[0].sc.s + 0.9 * RF.saEvidence(an, rot).ev;
+      if (!best || s > best.s) best = { sa, s };
+    }
+    if (best) this.slide(best.sa);
   },
 };
 
@@ -296,19 +360,32 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) Keys.
 // scrolling the keyboard yourself (swipe or two fingers on a trackpad) stops it following for a bit
 for (const type of ['wheel', 'touchstart', 'pointerdown']) $('kbScroll').addEventListener(type, () => { Keys.touched = performance.now(); }, { passive: true });
 
-// Drag the sargam row sideways: it moves one key per semitone.
+// The sargam row: drag sideways to move Sa (one key per semitone), tap a swara to mark it.
 (() => {
   const strip = $('kbStrip');
   let drag = null;
   strip.addEventListener('pointerdown', e => {
     if (!Keys.count) return;
     strip.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX, sa: Keys.sa, w: strip.getBoundingClientRect().width / Keys.count };
+    const r = strip.getBoundingClientRect(), w = r.width / Keys.count;
+    drag = { id: e.pointerId, x: e.clientX, sa: Keys.sa, w, i: Math.floor((e.clientX - r.left) / w), moved: false };
   });
-  strip.addEventListener('pointermove', e => { if (drag && e.pointerId === drag.id) Keys.slide(drag.sa + Math.round((e.clientX - drag.x) / drag.w)); });
-  const end = e => { if (drag && e.pointerId === drag.id) drag = null; };
-  strip.addEventListener('pointerup', end);
-  strip.addEventListener('pointercancel', end);
+  strip.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (Math.abs(e.clientX - drag.x) > 8) drag.moved = true;
+    if (drag.moved) Keys.slide(drag.sa + Math.round((e.clientX - drag.x) / drag.w));
+  });
+  strip.addEventListener('pointerup', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    if (!drag.moved) Keys.tap(mod12(Keys.lo + drag.i));
+    drag = null;
+  });
+  strip.addEventListener('pointercancel', () => { drag = null; });
 })();
+$('kbKeys').addEventListener('click', e => {
+  const key = e.target.closest('.kb-key');
+  if (key) Keys.tap(mod12(Keys.lo + [...$('kbKeys').children].indexOf(key)));
+});
+$('kbUnmark').onclick = () => { Keys.marks.clear(); Keys.remark(); };
 
 Keys.ui();
