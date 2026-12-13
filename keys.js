@@ -1,5 +1,5 @@
 'use strict';
-/* global $, S, save, esc, clamp, unlock, saMidi, mtof, OFF, LETTERS, NOTE_NAMES, THAATS, PHRASE_SPEEDS,
+/* global $, S, save, esc, buildPads, updateHeader, Tanpura, clamp, unlock, saMidi, mtof, OFF, LETTERS, NOTE_NAMES, THAATS, PHRASE_SPEEDS,
           harmoniumVoice, stopPhrase, changedTuning, Sing, RF, Finder */
 
 // =====================================================================
@@ -56,7 +56,9 @@ const Keys = {
     // follow the app's Sa when it's changed in Settings
     if (this.appSa !== S.saPc) { this.appSa = S.saPc; this.sa = S.saPc; }
     const pts = Sing.pts, end = pts.length ? pts[pts.length - 1] : null;
-    const cur = Sing.listening && end && Sing.liveT() - end.t < 0.25 && this.an ? 69 + Math.round((end.a - this.an.offset) / 100) : null;
+    // the note lit green: the one the app is playing you, otherwise the one you're singing
+    const cur = this.play ? this.play.midi
+      : Sing.listening && end && Sing.liveT() - end.t < 0.25 && this.an ? 69 + Math.round((end.a - this.an.offset) / 100) : null;
     const key = [pts.length, end ? end.t : 0, this.sa, this.open, this.ver].join('|');
     if (key !== this.dataKey) {
       this.dataKey = key;
@@ -69,7 +71,8 @@ const Keys = {
       for (const el of [c.key, c.sw, c.bar]) el.classList.toggle('cur', on);
     });
     if (cur != null && now - this.touched > FOLLOW_AFTER) this.reveal(cur);
-    $('kbStatus').textContent = !Sing.listening ? 'Paused' : cur == null ? 'Listening' : `Listening · ${NOTE_NAMES[mod12(cur)]}${Math.floor(cur / 12) - 1}`;
+    const doing = this.play ? 'Playing' : Sing.listening ? 'Listening' : 'Paused';
+    $('kbStatus').textContent = cur == null ? doing : `${doing} · ${NOTE_NAMES[mod12(cur)]}${Math.floor(cur / 12) - 1}`;
     $('kbPause').textContent = Sing.listening ? 'Pause' : 'Resume';
   },
 
@@ -215,14 +218,34 @@ const Keys = {
     return an.total >= 2 && an.notes.length >= 4 && new Set(an.notes.map(n => mod12(n.n))).size >= 3;
   },
 
+  // Is the app already on this raga (or thaat), with this Sa?
+  using(name) { return S.raga === name && S.saPc === this.sa; },
+
+  // Switch the app (pads, tanpura, graph) to a raga or thaat, with Sa where the slider has it.
+  use(name) {
+    this.stop();
+    S.raga = name;
+    S.saPc = this.sa;
+    S.first = null; S.extra = null; // its own tanpura tuning until you change it
+    save();
+    buildPads();
+    changedTuning();
+    updateHeader();
+    this.cardsKey = '';
+    this.dataKey = '';
+    this.last = 0;
+  },
+
   drawScale() {
     const ok = this.enough() || this.marks.size > 0, name = NOTE_NAMES[this.sa];
     let scale = 'sing a few notes to find the scale';
+    this.thaat = null;
     if (ok) {
       const t = this.bySwara(this.marked());
       const fit = THAATS.filter(h => { const set = new Set(h.scale.split(' ').map(l => OFF[l])); return this.fits(i => set.has(i), this.sa); })
         .map(h => ({ h, w: h.scale.split(' ').reduce((a, l) => a + t[OFF[l]], 0) }));
       const top = Math.max(...fit.map(x => x.w)), ties = fit.filter(x => x.w > top - 0.05);
+      this.thaat = ties.length === 1 ? ties[0].h.name + ' thaat' : null;
       // with only a few notes sung several thaats fit equally: say so
       scale = !ties.length ? 'no thaat fits your marks' : ties.length === 1
         ? `${ties[0].h.name} thaat${WESTERN[ties[0].h.name] ? ` · ${name} ${WESTERN[ties[0].h.name]}` : ''}`
@@ -231,6 +254,7 @@ const Keys = {
     $('kbSa').textContent = name;
     $('kbScale').textContent = scale;
     $('kbSet').hidden = this.sa === S.saPc;
+    $('kbThaat').hidden = !this.thaat || this.using(this.thaat);
     $('kbUnmark').hidden = !this.marks.size;
     $('kbRagas').classList.toggle('on', this.open);
     $('keysStage').classList.toggle('open', this.open);
@@ -256,7 +280,7 @@ const Keys = {
     const hint = !this.marks.size ? 'Tap a note you’re sure of. Double-tap one that isn’t there.'
       : count ? `${count} raga${count > 1 ? 's' : ''} fit your marks with this Sa` : 'No raga fits those marks with this Sa. Slide Sa, or clear a mark.';
     const playing = this.play && this.play.name;
-    const key = JSON.stringify([ok, hint, playing, cards.map(c => [c.r.name, c.pct, c.why])]);
+    const key = JSON.stringify([ok, hint, playing, cards.map(c => [c.r.name, c.pct, c.why, this.using(c.r.name)])]);
     if (key === this.cardsKey) return;
     this.cardsKey = key;
     if (!ok) { el.innerHTML = `<div class="kb-empty">Sing a phrase, holding the notes a little: three different swaras at least. ${esc(hint)}</div>`; return; }
@@ -265,16 +289,21 @@ const Keys = {
     el.innerHTML = cards.map(c => {
       i = 0;
       const on = playing === c.r.name;
-      return `<button class="kb-card${on ? ' on' : ''}" data-raga="${esc(c.r.name)}">
-        <span class="kb-card-top"><b>${esc(c.r.name)}${c.pct == null ? '' : ` · ${c.pct}%`}</b><em>${on ? '■ Stop' : '▶ Play'}</em></span>
-        <span class="kb-line">↑ ${line(c.r.aaroh)}</span>
-        <span class="kb-line">↓ ${line(c.r.avaroh)}</span>
-        <span class="kb-why">${esc(c.why)}</span>
-      </button>`;
+      const used = this.using(c.r.name);
+      return `<div class="kb-card${on ? ' on' : ''}" data-raga="${esc(c.r.name)}">
+        <button class="kb-hear">
+          <span class="kb-card-top"><b>${esc(c.r.name)}${c.pct == null ? '' : ` · ${c.pct}%`}</b><em>${on ? '■ Stop' : '▶ Play'}</em></span>
+          <span class="kb-line">↑ ${line(c.r.aaroh)}</span>
+          <span class="kb-line">↓ ${line(c.r.avaroh)}</span>
+          <span class="kb-why">${esc(c.why)}</span>
+        </button>
+        <button class="sn-btn kb-use"${used ? ' disabled' : ''}>${used ? '✓ Current raga' : 'Set as raga'}</button>
+      </div>`;
     }).join('') + `<div class="kb-empty">${esc(hint)}</div>`;
     el.querySelectorAll('[data-raga]').forEach(b => {
       const r = cards.find(c => c.r.name === b.dataset.raga).r;
-      b.onclick = () => (this.play && this.play.name === r.name ? this.stop() : this.playRaga(r));
+      b.querySelector('.kb-hear').onclick = () => (this.play && this.play.name === r.name ? this.stop() : this.playRaga(r));
+      b.querySelector('.kb-use').onclick = () => this.use(r.name);
     });
   },
 
@@ -290,13 +319,15 @@ const Keys = {
       seq.push(m[0] === ',' ? null : sa + OFF[m[1]] + (m[2] === '.' ? -12 : m[2] === "'" ? 12 : 0));
     }
     const dur = (PHRASE_SPEEDS[S.phraseSpeed] || PHRASE_SPEEDS.medium) * 1000;
-    const pl = this.play = { name: r.name, voice: null, timer: 0 };
+    const pl = this.play = { name: r.name, voice: null, timer: 0, midi: null };
     let k = 0, tok = 0;
     const next = () => {
       if (this.play !== pl) return;
       if (k >= seq.length) { this.stop(); return; }
       const midi = seq[k++];
       Sing.deafUntil = performance.now() + dur * 2 + 600;
+      pl.midi = midi;
+      this.last = 0; // light it at once
       if (midi == null) {
         if (pl.voice) { pl.voice.stop(false); pl.voice = null; }
         pl.timer = setTimeout(next, dur * 0.6);
@@ -355,6 +386,7 @@ $('kbRagas').onclick = () => { Keys.open = !Keys.open; if (!Keys.open) Keys.stop
 $('kbDown').onclick = () => Keys.slide(Keys.sa - 1);
 $('kbUp').onclick = () => Keys.slide(Keys.sa + 1);
 $('kbGuess').onclick = () => Keys.guess();
+$('kbThaat').onclick = () => { if (Keys.thaat) Keys.use(Keys.thaat); };
 $('kbSet').onclick = () => { S.saPc = Keys.sa; changedTuning(); Keys.dataKey = ''; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) Keys.stop(); });
 // scrolling the keyboard yourself (swipe or two fingers on a trackpad) stops it following for a bit
