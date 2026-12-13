@@ -1,5 +1,5 @@
 'use strict';
-/* global $, S, esc, clamp, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
+/* global $, S, save, esc, clamp, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
 
 // =====================================================================
 // Recordings: performances kept in library/ (added with tools/library/add.py), shown as the
@@ -11,6 +11,7 @@ const Rec = {
   sa: 0, shift: 0, sung: [], a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
   audio: $('recAudio'),
   actx: null, src: null, shifter: null, // the audio graph, once the pitch has been moved
+  scale: null, top: null, // the notes in use (from Sa), and the highest one held
   keys: new Map(), lit: null, // the pads / keys under the timeline, by semitones from A4
 
   // What's remembered for each recording: pitch shift, speed, position and saved phrases.
@@ -53,6 +54,7 @@ const Rec = {
     $('recList').hidden = false;
     $('recPlayer').hidden = true;
     $('recTools').hidden = true;
+    $('recSource').textContent = '';
     $('recName').textContent = 'Recordings';
     $('recSub').textContent = '';
     const el = $('recList');
@@ -62,10 +64,32 @@ const Rec = {
         <code>uv run tools/library/add.py "&lt;link or file&gt;" --artist "Name" --raga "Todi (Miyan ki)"</code></div>`;
       return;
     }
-    const artists = [...new Set(this.items.map(x => x.artist))].sort();
-    el.innerHTML = artists.map(a => `<h3>${esc(a)}</h3>` + this.items.map((x, i) => x.artist !== a ? '' :
-      `<button class="rec-item" data-i="${i}"><b>${esc(x.raga)}</b><span>${esc(x.title)}</span><em>${this.time(x.seconds)}</em></button>`).join('')).join('');
+    const tab = S.recTab === 'film' ? 'film' : 'hindustani';
+    const row = (x, i, name, about) => `<div class="rec-row"><button class="rec-item" data-i="${i}"><b>${esc(name)}</b><span>${esc(about)}</span><em>${this.time(x.seconds)}</em></button>${this.link(x.source)}</div>`;
+    const all = this.items.map((x, i) => [x, i]);
+    const tabs = `<div class="seg small-seg rec-tabs" role="group" aria-label="Kind of music">
+      <button data-tab="hindustani"${tab === 'hindustani' ? ' class="sel"' : ''}>Hindustani</button><button data-tab="film"${tab === 'film' ? ' class="sel"' : ''}>Film songs</button></div>`;
+    let body;
+    if (tab === 'film') {
+      body = all.filter(([x]) => x.kind === 'film').sort((a, b) => a[0].title.localeCompare(b[0].title))
+        .map(([x, i]) => row(x, i, x.title, `${x.artist} · ${x.film}`)).join('');
+    } else {
+      // a tree: each raga, and the performances of it
+      const own = all.filter(([x]) => x.kind !== 'film');
+      const ragas = [...new Set(own.map(([x]) => x.raga))].sort();
+      body = ragas.map(r => {
+        const of = own.filter(([x]) => x.raga === r);
+        return `<details class="rec-raga" open><summary>${esc(r)} <em>${of.length}</em></summary>${of.map(([x, i]) => row(x, i, x.artist, x.title)).join('')}</details>`;
+      }).join('');
+    }
+    el.innerHTML = tabs + (body || '<div class="rec-empty">None yet.</div>');
+    el.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { S.recTab = b.dataset.tab; save(); this.showList(); }; });
     el.querySelectorAll('[data-i]').forEach(b => { b.onclick = () => this.load(this.items[Number(b.dataset.i)]); });
+  },
+
+  // Where a recording came from.
+  link(url) {
+    return /^https:\/\//.test(url || '') ? `<a class="sn-btn rec-src" href="${esc(url)}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>` : '';
   },
 
   async load(item) {
@@ -89,7 +113,9 @@ const Rec = {
     this.notes = this.an.notes;
     this.phrases = this.an.phrases.filter(p => p.end - p.start >= 0.6);
     const m = this.mem;
-    this.sa = this.findSa(); // the singer's: fixed for the whole recording
+    this.sa = item.sa != null ? item.sa : this.findSa(); // the singer's: fixed for the whole recording
+    this.scale = this.findScale();
+    this.top = this.findTop();
     this.shift = m.shift || 0; // semitones the playback is moved, for singing along in your range
     this.sung = this.sections();
     this.a = this.b = null;
@@ -99,8 +125,9 @@ const Rec = {
     $('recList').hidden = true;
     $('recPlayer').hidden = false;
     $('recTools').hidden = false;
-    $('recName').textContent = `${item.raga} · ${item.artist}`;
-    $('recSub').textContent = item.title;
+    $('recName').textContent = `${item.kind === 'film' ? item.title : item.raga} · ${item.artist}`;
+    $('recSub').textContent = this.about();
+    $('recSource').innerHTML = this.link(item.source);
     $('recTrack').hidden = !item.voice;
     this.track = 'audio';
     this.source(m.at || 0, false);
@@ -120,6 +147,28 @@ const Rec = {
     const raga = ALL_RAGAS.get(this.item.raga);
     const list = raga ? [RF.prep(raga)] : Finder.ragas();
     return (RF.guessSa(this.an, list)[0].rot + 9) % 12; // the finder counts from A
+  },
+
+  about() { return this.item.kind === 'film' ? this.item.film : this.item.title; },
+
+  // The notes this one uses, counted from Sa: a raga's, or for a film song whatever is really sung
+  // (it can have both Ni's and both Dha's).
+  findScale() {
+    const raga = ALL_RAGAS.get(this.item.raga);
+    if (raga) return new Set(RF.prep(raga).all);
+    const total = this.an.dur.reduce((a, b) => a + b, 0);
+    return new Set([...Array(12).keys()].filter(off => this.an.dur[RF.mod12(this.sa + off - 9)] > total * 0.015));
+  },
+  // The highest note actually held, to judge how far to bring the song down.
+  findTop() {
+    let top = null;
+    for (const n of this.an.notes) if (n.end - n.start >= 0.2 && (!top || n.n > top.n)) top = n;
+    return top;
+  },
+  // A note's western name and octave, as it sounds with the pitch shift.
+  western(n) {
+    const midi = 69 + n + this.shift;
+    return NOTE_NAMES[RF.mod12(midi)] + (Math.floor(midi / 12) - 1);
   },
 
   get length() { return this.item ? this.item.seconds : 0; },
@@ -268,13 +317,14 @@ const Rec = {
     const ns = this.an.notes.map(x => x.n - sa).sort((a, b) => a - b);
     const at = q => (ns.length ? ns[Math.floor(q * (ns.length - 1))] : 0);
     const lo = clamp(at(0.01), -12, -5), hi = clamp(at(0.99), 14, 24);
-    const raga = ALL_RAGAS.get(this.item.raga), inRaga = raga ? new Set(RF.prep(raga).all) : null;
-    for (let i = lo; i <= hi; i++) {
+    const top = this.top ? this.top.n - sa : 0;
+    for (let i = lo; i <= Math.max(hi, Math.min(top, 31)); i++) {
       const n = sa + i, off = RF.mod12(i);
       const b = document.createElement('button');
-      b.className = 'rk' + (off === 0 ? ' sa' : '') + (inRaga && !inRaga.has(off) ? ' out' : '');
-      b.textContent = swaraText(LETTERS[off], Math.floor(i / 12));
-      b.setAttribute('aria-label', `${b.textContent} ${NOTE_NAMES[RF.mod12(n + 9 + this.shift)]}`);
+      b.className = 'rk' + (off === 0 ? ' sa' : '') + (this.scale.has(off) ? '' : ' out');
+      const swara = swaraText(LETTERS[off], Math.floor(i / 12));
+      b.innerHTML = `<span>${swara}</span><small>${this.western(n)}</small>`;
+      b.setAttribute('aria-label', `${swara} ${this.western(n)}`);
       this.press(b, 69 + n + this.shift);
       el.appendChild(b);
       this.keys.set(n, b);
@@ -312,6 +362,8 @@ const Rec = {
 
   ui() {
     $('recSa').textContent = NOTE_NAMES[RF.mod12(this.sa + this.shift)];
+    $('recTop').hidden = !this.top;
+    if (this.top) $('recTop').textContent = `Highest ${this.western(this.top.n)}`;
     $('recShift').textContent = this.shift ? `${this.shift > 0 ? '+' : '−'}${Math.abs(this.shift)}` : '';
     document.querySelectorAll('[data-track]').forEach(b => b.classList.toggle('sel', b.dataset.track === this.track));
     $('recA').classList.toggle('sel', this.a != null);
@@ -393,7 +445,7 @@ const Rec = {
     const cv = $('recCanvas');
     if (!cv.clientWidth) return;
     const { g, W, H } = this.fit(cv);
-    const t = this.now, span = this.span, gutter = 30, nowX = gutter + (W - gutter) * 0.4;
+    const t = this.now, span = this.span, gutter = 50, nowX = gutter + (W - gutter) * 0.4;
     const pps = (W - gutter) / span, xOf = s => nowX + (s - t) * pps;
     const t0 = t - (nowX - gutter) / pps, t1 = t + (W - nowX) / pps;
     const i0 = Math.max(0, Math.floor(t0 / this.hop)), i1 = Math.min(this.cents.length, Math.ceil(t1 / this.hop) + 1);
@@ -422,17 +474,22 @@ const Rec = {
     }
 
     // swara lines
-    const raga = ALL_RAGAS.get(this.item.raga), inRaga = raga ? new Set(RF.prep(raga).all) : null;
     g.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     g.textAlign = 'right'; g.textBaseline = 'middle';
     for (let n = Math.ceil((this.center - range / 2) / 100); n <= Math.floor((this.center + range / 2) / 100); n++) {
-      const off = RF.mod12(n), y = Math.round(yOf(n * 100)) + 0.5, inR = !inRaga || inRaga.has(off);
+      const off = RF.mod12(n), y = Math.round(yOf(n * 100)) + 0.5, inR = this.scale.has(off);
       g.strokeStyle = off === 0 ? 'rgba(242, 163, 58, .45)' : `rgba(236, 234, 228, ${inR ? 0.13 : 0.04})`;
       g.lineWidth = off === 0 ? 1.5 : 1;
       g.beginPath(); g.moveTo(gutter, y); g.lineTo(W, y); g.stroke();
       if (!inR) continue;
       g.fillStyle = off === 0 ? '#f2a33a' : 'rgba(236, 234, 228, .6)';
-      g.fillText(LETTERS[off], gutter - 8, y);
+      g.fillText(LETTERS[off], gutter - 30, y);
+      g.save();
+      g.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+      g.textAlign = 'left'; g.fillStyle = 'rgba(236, 234, 228, .5)';
+      // the note this line sounds as: the singer's own octave of it
+      g.fillText(this.western(n + this.sa - 9), gutter - 25, y);
+      g.restore();
     }
 
     // the voice
@@ -484,6 +541,7 @@ const Rec = {
 
 $('recBtn').onclick = () => Rec.open();
 $('recBack').onclick = () => { if (Rec.item) { Rec.leave(); Rec.showList(); } else Rec.close(); };
+$('recTop').onclick = () => { if (Rec.top) Rec.seek(Rec.top.start - 1); };
 $('recPlay').onclick = () => Rec.toggle();
 $('recPrev').onclick = () => Rec.step(-1);
 $('recNext').onclick = () => Rec.step(1);
@@ -513,7 +571,7 @@ Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.f
     el.addEventListener('pointercancel', end);
   };
   const cv = $('recCanvas');
-  drag(cv, () => Rec.now, (e, d) => Rec.seek(d.v - (e.clientX - d.x) / ((cv.clientWidth - 30) / Rec.span)));
+  drag(cv, () => Rec.now, (e, d) => Rec.seek(d.v - (e.clientX - d.x) / ((cv.clientWidth - 50) / Rec.span)));
   const over = $('recOver');
   const at = e => { const r = over.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * Rec.length; };
   let moved = false;

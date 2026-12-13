@@ -8,9 +8,11 @@
 """Add a recording to the library.
 
   uv run tools/library/add.py <url or audio file> --artist "..." --raga "..." [--title "..."]
+  uv run tools/library/add.py <url or audio file> --film "Movie" --artist "Singer" --title "Song"
 
-Writes library/<artist>/<raga>/{audio.m4a, voice.m4a, pitch.json} and lists it in
-library/index.json. The voice is separated from the accompaniment (demucs) before its pitch is
+Writes library/<artist>/<raga>/ (a film song: library/film/<title>/) with audio.m4a, voice.m4a and
+pitch.json, and lists it in library/index.json. --start and --end (m:ss) keep only part of it.
+A film song has no raga, so its Sa is read from the backing and the voice (--sa overrides). The voice is separated from the accompaniment (demucs) before its pitch is
 tracked (RMVPE), so tabla and harmonium don't get written down as notes. It is still an
 estimate: the player lets you listen against it. The RMVPE model (362 MB) is fetched on first
 use into ~/.cache/riyaz.
@@ -126,6 +128,34 @@ def track(voice):
     return keep(ok), keep(steady(cents, guess)), len(voice) / SR
 
 
+NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
+# how strongly each step of a major and a minor key tends to sound (Krumhansl & Kessler)
+MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
+MINOR = [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
+
+
+def keys(backing, cents):
+    """The likeliest keys of a song, best first, as (fit, tonic with C = 0, 'major' or 'minor')."""
+    import librosa
+    chroma = librosa.feature.chroma_cqt(y=backing, sr=SR).mean(axis=1)  # C first
+    sung = np.zeros(12)
+    for c in cents:
+        if c is not None:
+            sung[(round(c / 100) + 9) % 12] += 1
+    heard = chroma / chroma.sum() + sung / max(sung.sum(), 1)
+    fits = [(float(np.corrcoef(np.roll(shape, k), heard)[0, 1]), k, mode)
+            for k in range(12) for mode, shape in (('major', MAJOR), ('minor', MINOR))]
+    return sorted(fits, reverse=True)
+
+
+def clock(text):
+    """'2:30' or '150' in seconds."""
+    total = 0.0
+    for part in str(text).split(':'):
+        total = total * 60 + float(part)
+    return total
+
+
 def steady(cents, mask, frames=5, step=250):
     """Keep only guesses that hang together for `frames` readings without leaping about."""
     out = np.zeros_like(mask)
@@ -158,6 +188,10 @@ def main():
     ap.add_argument('source', nargs='?', help='YouTube (or other) URL, or an audio file')
     ap.add_argument('--retrack', metavar='DIR', help='track the pitch of an entry already in the library again')
     ap.add_argument('--artist')
+    ap.add_argument('--film', help='this is a film song, from this film')
+    ap.add_argument('--sa', choices=NOTES + [n.replace('♯', '#') for n in NOTES], help='its Sa, if known')
+    ap.add_argument('--start', type=clock, help='keep from here (m:ss)')
+    ap.add_argument('--end', type=clock, help='keep up to here')
     ap.add_argument('--raga', help="as the app names it, e.g. 'Todi (Miyan ki)'")
     ap.add_argument('--title', default='')
     ap.add_argument('--no-separate', action='store_true', help='the recording is a voice alone')
@@ -168,17 +202,31 @@ def main():
         cents, maybe, _ = track(decode(voice if voice.exists() else out / 'audio.m4a'))
         write_pitch(out, cents, maybe)
         return
-    if not (args.source and args.artist and args.raga):
-        ap.error('a source, --artist and --raga are needed')
+    if not (args.source and args.artist and (args.raga or (args.film and args.title))):
+        ap.error('a source and --artist are needed, with --raga, or --film and --title')
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         audio, info = fetch(args.source, work)
+        if args.start or args.end:
+            part = work / 'part.wav'
+            run('ffmpeg', '-v', 'error', '-y', *(['-ss', args.start] if args.start else []),
+                *(['-to', args.end] if args.end else []), '-i', audio, part)
+            audio = part
         voice = audio if args.no_separate else separate(audio, work)
         print('Tracking the pitch…', flush=True)
         cents, maybe, seconds = track(decode(voice))
 
-        base = LIB / slug(args.artist) / slug(args.raga)
+        sa = args.sa and NOTES.index(args.sa.replace('#', '♯'))
+        key = None
+        if args.film:
+            backing = voice.parent / 'no_vocals.wav'
+            fits = keys(decode(backing if backing.exists() else audio), cents)
+            print('Likely keys: ' + ', '.join(f'{NOTES[k]} {m} ({f:.2f})' for f, k, m in fits[:4]))
+            if sa is None:
+                sa = fits[0][1]
+            key = next(f'{NOTES[k]} {m}' for _, k, m in fits if k == sa)
+        base = LIB / 'film' / slug(args.title) if args.film else LIB / slug(args.artist) / slug(args.raga)
         out, n = base, 2
         while out.exists():
             out, n = base.with_name(f'{base.name}-{n}'), n + 1
@@ -196,6 +244,8 @@ def main():
         'seconds': round(seconds, 1), 'voice': not args.no_separate,
         'source': (info or {}).get('webpage_url', ''),
     })
+    if args.film:
+        items[-1].update(kind='film', film=args.film, sa=int(sa), key=key, raga='')
     index.write_text(json.dumps(items, indent=1, ensure_ascii=False) + '\n')
     voiced = sum(c is not None for c in cents) * HOP
     print(f'Added {out.relative_to(ROOT)}  ({seconds / 60:.1f} min, voice heard for {voiced / 60:.1f} min)')
