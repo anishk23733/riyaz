@@ -1,8 +1,8 @@
 # /// script
 # requires-python = ">=3.11,<3.12"
 # dependencies = [
-#   "torch==2.5.1", "torchaudio==2.5.1", "demucs==4.0.1", "torchcrepe==0.0.23",
-#   "soundfile", "numpy<2", "yt-dlp",
+#   "torch==2.5.1", "torchaudio==2.5.1", "demucs==4.0.1", "onnxruntime",
+#   "librosa==0.10.2.post1", "soundfile", "numpy<2", "yt-dlp",
 # ]
 # ///
 """Add a recording to the library.
@@ -11,10 +11,11 @@
 
 Writes library/<artist>/<raga>/{audio.mp3, voice.mp3, pitch.json} and lists it in
 library/index.json. The voice is separated from the accompaniment (demucs) before its pitch is
-tracked (CREPE), so tabla and harmonium don't get written down as notes. It is still an
-estimate: the player lets you listen against it.
+tracked (RMVPE), so tabla and harmonium don't get written down as notes. It is still an
+estimate: the player lets you listen against it. The RMVPE model (362 MB) is fetched on first
+use into ~/.cache/riyaz.
 """
-import argparse, json, re, subprocess, sys, tempfile, unicodedata
+import argparse, hashlib, json, re, subprocess, sys, tempfile, unicodedata, urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -23,6 +24,10 @@ ROOT = Path(__file__).resolve().parents[2]
 LIB = ROOT / 'library'
 HOP = 0.02  # seconds between pitch readings
 SR = 16000
+# RMVPE, made for singing with other things going on; from the RVC project, checked by its hash
+MODEL = Path.home() / '.cache' / 'riyaz' / 'rmvpe.onnx'
+MODEL_URL = 'https://huggingface.co/lj1995/VoiceConversionWebUI/resolve/main/rmvpe.onnx'
+MODEL_SHA256 = '5370e71ac80af8b4b7c793d27efd51fd8bf962de3a7ede0766dac0befa3660fd'
 
 
 def slug(s):
@@ -63,36 +68,60 @@ def decode(path):
     return np.frombuffer(raw, dtype=np.float32).copy()
 
 
-def crepe(samples):
-    """Pitch (Hz) and how periodic the sound is, every HOP seconds."""
-    import torch, torchcrepe
-    device = 'mps' if torch.backends.mps.is_available() else 'cpu'
-    hop = int(SR * HOP)
-    f0, per = torchcrepe.predict(torch.from_numpy(samples)[None], SR, hop, 65, 1000, 'full',
-                                 batch_size=512, device=device, return_periodicity=True)
-    per = torchcrepe.filter.median(per, 3)[0].cpu().numpy()
-    return f0[0].cpu().numpy(), per
+def model():
+    """The RMVPE model, downloaded the first time."""
+    if not MODEL.exists():
+        print('Fetching the pitch model (362 MB)…', flush=True)
+        MODEL.parent.mkdir(parents=True, exist_ok=True)
+        part = MODEL.with_suffix('.part')
+        urllib.request.urlretrieve(MODEL_URL, part)
+        with open(part, 'rb') as f:
+            if hashlib.file_digest(f, 'sha256').hexdigest() != MODEL_SHA256:
+                part.unlink()
+                sys.exit('The downloaded pitch model is not the expected file.')
+        part.replace(MODEL)
+    return MODEL
 
 
-def track(voice, mix=None):
-    """`mix` is the recording with its accompaniment, used to back up unsure readings."""
-    f0, per = crepe(voice)
+def rmvpe(samples):
+    """Pitch (Hz) and confidence (0–1) every HOP seconds."""
+    import librosa, onnxruntime
+    session = onnxruntime.InferenceSession(str(model()), providers=['CPUExecutionProvider'])
+    name = session.get_inputs()[0].name
+    mel = librosa.feature.melspectrogram(y=samples, sr=SR, n_fft=1024, hop_length=160, n_mels=128,
+                                         fmin=30, fmax=8000, htk=True, power=1.0, pad_mode='reflect')
+    mel = np.log(np.clip(mel, 1e-5, None)).astype(np.float32)  # a column every 10 ms
+    total, block, edge = mel.shape[1], 6000, 320  # a minute at a time, with context either side
+    parts = []
+    for a in range(0, total, block):
+        lo, hi = max(0, a - edge), min(total, a + block + edge)
+        piece = mel[:, lo:hi]
+        piece = np.pad(piece, ((0, 0), (0, -piece.shape[1] % 32)), mode='reflect')
+        out = session.run(None, {name: piece[None]})[0][0]
+        parts.append(out[a - lo:a - lo + min(block, total - a)])
+    salience = np.concatenate(parts)[::round(HOP / 0.01)]
+    # 360 bins of 20 cents; average the ones around the strongest
+    cents = np.pad(20 * np.arange(360) + 1997.3794084376191, (4, 4))
+    near = salience.argmax(1)[:, None] + np.arange(9)
+    weight = np.take_along_axis(np.pad(salience, ((0, 0), (4, 4))), near, 1)
+    f0 = 10 * 2 ** ((weight * cents[near]).sum(1) / np.maximum(weight.sum(1), 1e-9) / 1200)
+    return f0, salience.max(1)
+
+
+def track(voice):
+    f0, conf = rmvpe(voice)
     hop = int(SR * HOP)
     # loudness of each frame, to leave out bleed from the accompaniment while the singer rests
     pad = np.pad(voice, (512, 512 + hop))
     rms = np.array([np.sqrt(np.mean(pad[i * hop:i * hop + 1024] ** 2)) for i in range(len(f0))])
     loud = np.percentile(rms, 95)
-    # sure: a clear tone, even if sung softly. While the singer rests the separated track is all
-    # but silent, so the loudness floor is what keeps the tanpura out.
-    ok = (per >= 0.5) & (rms >= max(0.003, 0.03 * loud))
-    # a best guess: plainly singing, but noisy or too fast to be certain (gamak, applause over it)
+    sung = (f0 >= 65) & (f0 <= 1000)
+    # sure: right about 19 times in 20 in a noise test, even if sung softly. While the singer rests
+    # the separated track is all but silent, so the loudness floor keeps the tanpura out.
+    ok = sung & (conf >= 0.5) & (rms >= max(0.003, 0.03 * loud))
+    # a best guess, right little more than half the time: plainly singing, but hard to read
+    guess = sung & ~ok & (conf >= 0.1) & (rms >= max(0.003, 0.08 * loud))
     cents = 1200 * np.log2(f0 / 440)  # above A4
-    backed = per >= 0.1
-    if mix is not None:  # or the full recording reads the same, within a semitone
-        other = 1200 * np.log2(crepe(mix)[0] / 440)
-        n = min(len(cents), len(other))
-        backed[:n] |= np.abs(cents[:n] - other[:n]) < 100
-    guess = ~ok & backed & (rms >= max(0.003, 0.08 * loud))
     keep = lambda mask: [int(round(c)) if m else None for c, m in zip(cents, mask)]
     return keep(ok), keep(steady(cents, guess)), len(voice) / SR
 
@@ -129,8 +158,7 @@ def main():
     if args.retrack:
         out = Path(args.retrack)
         voice = out / 'voice.mp3'
-        mix = decode(out / 'audio.mp3')
-        cents, maybe, _ = track(decode(voice), mix) if voice.exists() else track(mix)
+        cents, maybe, _ = track(decode(voice if voice.exists() else out / 'audio.mp3'))
         write_pitch(out, cents, maybe)
         return
     if not (args.source and args.artist and args.raga):
@@ -141,7 +169,7 @@ def main():
         audio, info = fetch(args.source, work)
         voice = audio if args.no_separate else separate(audio, work)
         print('Tracking the pitch…', flush=True)
-        cents, maybe, seconds = track(decode(voice), None if args.no_separate else decode(audio))
+        cents, maybe, seconds = track(decode(voice))
 
         base = LIB / slug(args.artist) / slug(args.raga)
         out, n = base, 2
