@@ -1046,6 +1046,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .kb-line i { font-style: normal; padding: 0 1px; border-radius: 3px; }
 .kb-line i.cur { background: var(--accent); color: var(--accent-ink); }
 .kb-why { font-size: 11px; color: var(--muted); }
+.kb-why b { color: var(--text); font-weight: 600; }
 .kb-empty { grid-column: 1 / -1; font-size: 13px; color: var(--muted); padding: 8px 2px; }
 @media (max-width: 560px) {
   .kb-cards { grid-template-columns: 1fr; }
