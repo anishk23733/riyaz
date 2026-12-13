@@ -1,5 +1,5 @@
 'use strict';
-/* global $, S, save, esc, buildPads, updateHeader, Tanpura, clamp, unlock, saMidi, mtof, OFF, LETTERS, NOTE_NAMES, THAATS, PHRASE_SPEEDS,
+/* global $, S, save, esc, thaatLabel, buildPads, updateHeader, Tanpura, clamp, unlock, saMidi, mtof, OFF, LETTERS, NOTE_NAMES, THAATS, PHRASE_SPEEDS,
           harmoniumVoice, stopPhrase, changedTuning, Sing, RF, Finder */
 
 // =====================================================================
@@ -296,7 +296,7 @@ const Keys = {
           <span class="kb-card-top"><b>${esc(c.r.name)}${c.pct == null ? '' : ` · ${c.pct}%`}</b><em>${on ? '■ Stop' : '▶ Play'}</em></span>
           <span class="kb-line">↑ ${line(c.r.aaroh)}</span>
           <span class="kb-line">↓ ${line(c.r.avaroh)}</span>
-          <span class="kb-why">${esc(c.why)}</span>
+          <span class="kb-why"><b>${esc(thaatLabel(c.r))}</b> · ${esc(c.why)}</span>
         </button>
         <button class="sn-btn kb-use"${used ? ' disabled' : ''}>${used ? '✓ Current raga' : 'Set as raga'}</button>
       </div>`;
