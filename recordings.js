@@ -10,6 +10,7 @@ const Rec = {
   items: null, item: null, hop: 0.02, cents: [], maybe: [], an: null, notes: [], phrases: [],
   sa: 0, shift: 0, sung: [], a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
   audio: $('recAudio'),
+  actx: null, src: null, shifter: null, // the audio graph, once the pitch has been moved
   keys: new Map(), lit: null, // the pads / keys under the timeline, by semitones from A4
 
   // What's remembered for each recording: pitch shift, speed, position and saved phrases.
@@ -43,11 +44,7 @@ const Rec = {
   leave() {
     if (!this.item) return;
     this.audio.pause();
-    clearTimeout(this.settle);
-    this.turn = (this.turn || 0) + 1;
-    this.remember({ at: this.audio.readyState ? this.audio.currentTime : this.resume ? this.resume.at : 0 });
-    this.resume = null;
-    this.busy(false);
+    this.remember({ at: this.audio.currentTime });
     cancelAnimationFrame(this.raf);
     this.item = null;
   },
@@ -107,6 +104,7 @@ const Rec = {
     $('recTrack').hidden = !item.voice;
     this.track = 'audio';
     this.source(m.at || 0, false);
+    this.route();
     this.speed(m.speed || 1);
     this.ui();
     this.buildKeys();
@@ -125,17 +123,16 @@ const Rec = {
   },
 
   get length() { return this.item ? this.item.seconds : 0; },
-  get now() { return this.audio.currentTime; },
+  get now() { return Math.max(0, this.audio.currentTime - this.lag); },
   seek(t) {
     this.audio.currentTime = clamp(t, 0, Math.max(0, this.length - 0.05));
     this.loops = 0;
   },
 
   toggle() {
-    if (this.preparing) return;
     if (!this.audio.paused) { this.audio.pause(); return; }
     if (this.loop && this.a != null && this.b != null && (this.now < this.a || this.now >= this.b)) this.audio.currentTime = this.a;
-    this.audio.play().catch(() => { $('recSub').textContent = "Couldn't play the audio."; });
+    this.play();
   },
   speed(v) {
     this.audio.defaultPlaybackRate = this.audio.playbackRate = v;
@@ -150,56 +147,60 @@ const Rec = {
     this.source(this.now, !this.audio.paused);
     this.ui();
   },
-  // Point the player at the chosen track and pitch, and carry on from `at`. A shifted copy is made
-  // by the local server (tools/library/serve.py) the first time, which takes a little while.
-  async source(at, playing) {
-    const url = `library/${this.item.id}/${this.track}.mp3` + (this.shift ? `?shift=${this.shift}` : '');
-    const turn = this.turn = (this.turn || 0) + 1;
-    this.audio.pause();
-    this.busy(!!this.shift);
-    if (this.shift) {
-      let ok = false;
-      try { ok = (await fetch(url, { method: 'HEAD' })).ok; } catch {}
-      if (turn !== this.turn || !this.item) return; // you've moved on
-      this.busy(false);
-      if (!ok) {
-        this.shift = 0;
-        this.ui();
-        this.buildKeys();
-        this.source(at, playing);
-        $('recSub').textContent = "Couldn't change the pitch.";
-        return;
-      }
-    }
-    $('recSub').textContent = this.item.title;
-    this.audio.src = url;
+  source(at, playing) {
+    this.audio.src = `library/${this.item.id}/${this.track}.mp3`;
     this.audio.addEventListener('loadedmetadata', () => {
-      if (turn !== this.turn) return;
       this.audio.currentTime = at;
-      if (playing) this.audio.play().catch(() => {});
+      if (playing) this.play();
     }, { once: true });
   },
-  // While a shifted copy is being made the Play button says so.
-  busy(on) {
-    this.preparing = on;
-    $('recPlay').disabled = on;
+  play() {
+    if (this.actx) this.actx.resume();
+    this.audio.play().catch(() => { $('recSub').textContent = "Couldn't play the audio."; });
   },
+
   setShift(n) {
     n = clamp(n, -7, 7);
     if (n === this.shift) return;
-    // still waiting for the last one: keep the place and whether it was playing
-    const waiting = this.audio.readyState === 0 && this.resume;
-    this.resume = waiting || { at: this.now, playing: !this.audio.paused };
     this.shift = n;
     this.remember({ shift: n });
     this.ui();
     this.buildKeys();
-    // wait until you've stopped clicking, so only the pitch you settle on is made
-    this.audio.pause();
-    this.turn = (this.turn || 0) + 1;
-    this.busy(true);
-    clearTimeout(this.settle);
-    this.settle = setTimeout(() => { if (this.item) this.source(this.resume.at, this.resume.playing); }, 500);
+    this.route();
+  },
+  // Send the player through the pitch shifter (pitchshift.js), which works on the sound as it
+  // plays. Until the pitch is first moved the audio element plays by itself.
+  async route() {
+    if (!this.shift && !this.actx) return;
+    if (!this.actx) {
+      this.actx = new (window.AudioContext || window.webkitAudioContext)();
+      this.loading = this.actx.audioWorklet.addModule('pitchshift.js').then(() => {
+        this.shifter = new AudioWorkletNode(this.actx, 'pitch-shift', { outputChannelCount: [1] });
+        this.src = this.actx.createMediaElementSource(this.audio);
+        this.src.connect(this.actx.destination);
+      });
+    }
+    this.actx.resume();
+    try { await this.loading; } catch {
+      this.actx = null;
+      this.shift = 0;
+      $('recSub').textContent = "This browser can't change the pitch.";
+      this.ui();
+      this.buildKeys();
+      return;
+    }
+    this.src.disconnect();
+    this.shifter.disconnect();
+    if (this.shift) {
+      this.shifter.port.postMessage({ semitones: this.shift });
+      this.src.connect(this.shifter);
+      this.shifter.connect(this.actx.destination);
+    } else this.src.connect(this.actx.destination);
+  },
+  // How far what you hear runs behind the audio element while it's being shifted (seconds of it).
+  get lag() {
+    if (!this.shift || !this.shifter || this.audio.paused) return 0;
+    return (2048 + 3072 / 2 ** (this.shift / 12)) / this.actx.sampleRate * this.audio.playbackRate;
   },
 
   setA() {
@@ -222,7 +223,7 @@ const Rec = {
     if (this.a == null) return;
     this.audio.currentTime = this.a;
     this.loops = 0;
-    this.audio.play().catch(() => {});
+    this.play();
   },
   clearAB() {
     this.a = this.b = null;
@@ -333,7 +334,7 @@ const Rec = {
     const a = this.audio;
     // loop the phrase
     if (this.loop && !a.paused && this.a != null && this.b != null && this.now >= this.b) { a.currentTime = this.a; this.loops++; }
-    const label = this.preparing ? 'Preparing…' : a.paused ? 'Play' : 'Pause';
+    const label = a.paused ? 'Play' : 'Pause';
     if ($('recPlay').textContent !== label) $('recPlay').textContent = label;
     const info = `${this.time(this.now)} / ${this.time(this.length)}` + (this.loops ? ` · loop ${this.loops + 1}` : '');
     if ($('recInfo').textContent !== info) $('recInfo').textContent = info;
