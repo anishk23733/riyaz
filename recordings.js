@@ -1,0 +1,399 @@
+'use strict';
+/* global $, S, esc, clamp, save, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
+
+// =====================================================================
+// Recordings: performances kept in library/ (added with tools/library/add.py), shown as the
+// singer's pitch over the swaras. Drag to move through it, set a start and end, loop a phrase
+// at any speed, and save the phrases you're working on.
+// =====================================================================
+const Rec = {
+  items: null, item: null, hop: 0.02, cents: [], an: null, notes: [], phrases: [],
+  sa: 0, a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
+  audio: $('recAudio'),
+
+  // What's remembered for each recording: Sa, speed, position and saved phrases.
+  memory() {
+    try { return JSON.parse(localStorage.getItem('riyaz-rec') || '{}'); } catch { return {}; }
+  },
+  get mem() { return this.memory()[this.item.id] || {}; },
+  remember(patch) {
+    const all = this.memory();
+    all[this.item.id] = { ...all[this.item.id], ...patch };
+    try { localStorage.setItem('riyaz-rec', JSON.stringify(all)); } catch {}
+  },
+
+  async open() {
+    if (Sing.on) Sing.close();
+    releaseAll();
+    stopPhrase();
+    $('recView').hidden = false;
+    this.showList();
+    try {
+      const res = await fetch('library/index.json', { cache: 'no-store' });
+      this.items = res.ok ? await res.json() : [];
+    } catch { this.items = []; }
+    if (!this.item) this.showList();
+  },
+  close() {
+    this.leave();
+    $('recView').hidden = true;
+  },
+
+  leave() {
+    if (!this.item) return;
+    this.audio.pause();
+    this.remember({ at: this.audio.currentTime });
+    cancelAnimationFrame(this.raf);
+    this.item = null;
+  },
+
+  showList() {
+    $('recList').hidden = false;
+    $('recPlayer').hidden = true;
+    $('recTools').hidden = true;
+    $('recName').textContent = 'Recordings';
+    $('recSub').textContent = '';
+    const el = $('recList');
+    if (!this.items) { el.innerHTML = '<div class="rec-empty">Loading…</div>'; return; }
+    if (!this.items.length) {
+      el.innerHTML = `<div class="rec-empty">Nothing here yet. On your computer, in the app's folder, run:
+        <code>uv run tools/library/add.py "&lt;link or file&gt;" --artist "Name" --raga "Todi (Miyan ki)"</code></div>`;
+      return;
+    }
+    const artists = [...new Set(this.items.map(x => x.artist))].sort();
+    el.innerHTML = artists.map(a => `<h3>${esc(a)}</h3>` + this.items.map((x, i) => x.artist !== a ? '' :
+      `<button class="rec-item" data-i="${i}"><b>${esc(x.raga)}</b><span>${esc(x.title)}</span><em>${this.time(x.seconds)}</em></button>`).join('')).join('');
+    el.querySelectorAll('[data-i]').forEach(b => { b.onclick = () => this.load(this.items[Number(b.dataset.i)]); });
+  },
+
+  async load(item) {
+    let data;
+    try {
+      const res = await fetch(`library/${item.id}/pitch.json`);
+      if (!res.ok) throw new Error(res.status);
+      data = await res.json();
+    } catch {
+      $('recSub').textContent = "Couldn't load that recording.";
+      return;
+    }
+    this.item = item;
+    this.hop = data.hop;
+    this.cents = data.cents; // cents above A4 every `hop` seconds, null where no voice
+    // the finder's reading of it: held notes (for Sa and labels) and phrases (split at pauses)
+    const pts = [];
+    this.cents.forEach((c, i) => { if (c != null) pts.push({ t: i * this.hop, a: c }); });
+    this.an = RF.analyse(pts, 0);
+    this.notes = this.an.notes;
+    this.phrases = this.an.phrases.filter(p => p.end - p.start >= 0.6);
+    const m = this.mem;
+    this.sa = m.sa != null ? m.sa : this.findSa();
+    this.a = this.b = null;
+    this.loop = false;
+    this.loops = 0;
+    this.center = null;
+    $('recList').hidden = true;
+    $('recPlayer').hidden = false;
+    $('recTools').hidden = false;
+    $('recName').textContent = `${item.raga} · ${item.artist}`;
+    $('recSub').textContent = item.title;
+    $('recTrack').hidden = !item.voice;
+    this.track = 'audio';
+    this.audio.src = `library/${item.id}/audio.mp3`;
+    this.audio.addEventListener('loadedmetadata', () => { this.audio.currentTime = m.at || 0; }, { once: true });
+    this.speed(m.speed || 1);
+    this.ui();
+    this.drawOverview();
+    cancelAnimationFrame(this.raf);
+    const tick = () => { this.raf = requestAnimationFrame(tick); this.frame(); };
+    tick();
+  },
+
+  // Sa as a pitch class (C = 0): for a raga the app knows, the Sa that fits it best.
+  findSa() {
+    if (!this.an.notes.length) return S.saPc;
+    const raga = ALL_RAGAS.get(this.item.raga);
+    const list = raga ? [RF.prep(raga)] : Finder.ragas();
+    return (RF.guessSa(this.an, list)[0].rot + 9) % 12; // the finder counts from A
+  },
+
+  get length() { return this.item ? this.item.seconds : 0; },
+  get now() { return this.audio.currentTime; },
+  seek(t) {
+    this.audio.currentTime = clamp(t, 0, Math.max(0, this.length - 0.05));
+    this.loops = 0;
+  },
+
+  toggle() {
+    if (!this.audio.paused) { this.audio.pause(); return; }
+    if (this.loop && this.a != null && this.b != null && (this.now < this.a || this.now >= this.b)) this.audio.currentTime = this.a;
+    this.audio.play().catch(() => { $('recSub').textContent = "Couldn't play the audio."; });
+  },
+  speed(v) {
+    this.audio.defaultPlaybackRate = this.audio.playbackRate = v;
+    this.audio.preservesPitch = true;
+    this.remember({ speed: v });
+    document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('sel', Number(b.dataset.speed) === v));
+  },
+  // The full recording, or the separated voice alone.
+  setTrack(name) {
+    if (name === this.track) return;
+    const at = this.now, playing = !this.audio.paused;
+    this.track = name;
+    this.audio.src = `library/${this.item.id}/${name}.mp3`;
+    this.audio.addEventListener('loadedmetadata', () => {
+      this.audio.currentTime = at;
+      if (playing) this.audio.play().catch(() => {});
+    }, { once: true });
+    this.ui();
+  },
+
+  setA() {
+    this.a = this.now;
+    if (this.b != null && this.b <= this.a + 0.2) this.b = null;
+    this.loops = 0;
+    this.ui();
+  },
+  setB() {
+    const t = this.now;
+    if (this.a != null && t <= this.a + 0.2) return;
+    this.b = t;
+    if (this.a == null) this.a = Math.max(0, t - 5);
+    this.loop = true;
+    this.loops = 0;
+    this.audio.currentTime = this.a;
+    this.ui();
+  },
+  fromA() {
+    if (this.a == null) return;
+    this.audio.currentTime = this.a;
+    this.loops = 0;
+    this.audio.play().catch(() => {});
+  },
+  clearAB() {
+    this.a = this.b = null;
+    this.loop = false;
+    this.loops = 0;
+    this.ui();
+  },
+
+  step(dir) {
+    const t = this.now;
+    const p = dir > 0 ? this.phrases.find(x => x.start > t + 0.2) : [...this.phrases].reverse().find(x => x.start < t - 1);
+    if (p) this.seek(p.start - 0.1);
+  },
+
+  save() {
+    if (this.a == null || this.b == null) return;
+    const list = [...(this.mem.phrases || []), { a: this.a, b: this.b }].sort((x, y) => x.a - y.a);
+    this.remember({ phrases: list });
+    this.ui();
+  },
+  pick(p) {
+    this.a = p.a;
+    this.b = p.b;
+    this.loop = true;
+    this.fromA();
+    this.ui();
+  },
+
+  setSa(pc) {
+    this.sa = (pc + 12) % 12;
+    this.remember({ sa: this.sa });
+    this.ui();
+    this.drawOverview();
+  },
+
+  time(s) {
+    const m = Math.floor(s / 60);
+    return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  },
+
+  ui() {
+    $('recSa').textContent = NOTE_NAMES[this.sa];
+    document.querySelectorAll('[data-track]').forEach(b => b.classList.toggle('sel', b.dataset.track === this.track));
+    $('recA').classList.toggle('sel', this.a != null);
+    $('recB').classList.toggle('sel', this.b != null);
+    $('recLoop').classList.toggle('sel', this.loop);
+    $('recFrom').disabled = this.a == null;
+    $('recClearAB').hidden = this.a == null;
+    const saved = this.mem.phrases || [];
+    const same = p => this.a != null && Math.abs(p.a - this.a) < 0.05 && Math.abs(p.b - this.b) < 0.05;
+    $('recSave').disabled = this.a == null || this.b == null || saved.some(same);
+    $('recSaved').innerHTML = saved.map((p, i) =>
+      `<span class="rec-chip${same(p) ? ' sel' : ''}"><button data-go="${i}">${this.time(p.a)} · ${(p.b - p.a).toFixed(1)} s</button><button data-del="${i}" aria-label="Delete this phrase">✕</button></span>`).join('');
+    $('recSaved').querySelectorAll('[data-go]').forEach(b => { b.onclick = () => this.pick(saved[Number(b.dataset.go)]); });
+    $('recSaved').querySelectorAll('[data-del]').forEach(b => {
+      b.onclick = () => { this.remember({ phrases: saved.filter((_, i) => i !== Number(b.dataset.del)) }); this.ui(); };
+    });
+  },
+
+  frame() {
+    const a = this.audio;
+    // loop the phrase
+    if (this.loop && !a.paused && this.a != null && this.b != null && this.now >= this.b) { a.currentTime = this.a; this.loops++; }
+    const label = a.paused ? 'Play' : 'Pause';
+    if ($('recPlay').textContent !== label) $('recPlay').textContent = label;
+    const info = `${this.time(this.now)} / ${this.time(this.length)}` + (this.loops ? ` · loop ${this.loops + 1}` : '');
+    if ($('recInfo').textContent !== info) $('recInfo').textContent = info;
+    this.draw();
+  },
+
+  // Cents above Sa for a reading, with Sa placed in the singer's own octave.
+  saCents() { return (this.sa - 9) * 100 + this.an.offset; },
+
+  fit(cv) {
+    const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const g = cv.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, W, H);
+    return { g, W, H };
+  },
+
+  // The whole recording: where the voice is, saved phrases, and where you are.
+  drawOverview() {
+    const cv = $('recOver');
+    if (!cv.clientWidth) return;
+    const { g, W, H } = this.fit(cv);
+    const n = this.cents.length;
+    g.fillStyle = 'rgba(236, 234, 228, .3)';
+    for (let x = 0; x < W; x++) {
+      const i0 = Math.floor(x / W * n), i1 = Math.max(i0 + 1, Math.floor((x + 1) / W * n));
+      let k = 0;
+      for (let i = i0; i < i1; i++) if (this.cents[i] != null) k++;
+      const h = k / (i1 - i0) * (H - 8);
+      if (h > 0) g.fillRect(x, (H - h) / 2, 1, h);
+    }
+    const copy = document.createElement('canvas');
+    copy.width = cv.width; copy.height = cv.height;
+    copy.getContext('2d').drawImage(cv, 0, 0);
+    this.over = copy;
+  },
+
+  draw() {
+    const cv = $('recCanvas');
+    if (!cv.clientWidth) return;
+    const { g, W, H } = this.fit(cv);
+    const t = this.now, span = this.span, gutter = 30, nowX = gutter + (W - gutter) * 0.4;
+    const pps = (W - gutter) / span, xOf = s => nowX + (s - t) * pps;
+    const t0 = t - (nowX - gutter) / pps, t1 = t + (W - nowX) / pps;
+    const i0 = Math.max(0, Math.floor(t0 / this.hop)), i1 = Math.min(this.cents.length, Math.ceil(t1 / this.hop) + 1);
+    const base = this.saCents();
+
+    // follow the singer up and down
+    const near = [];
+    for (let i = i0; i < i1; i++) if (this.cents[i] != null) near.push(this.cents[i] - base);
+    near.sort((x, y) => x - y);
+    let target = near.length ? (near[Math.floor(near.length * 0.05)] + near[Math.floor(near.length * 0.95)]) / 2 : this.center;
+    if (target == null) target = 600;
+    this.center = this.center == null ? target : this.center + (target - this.center) * 0.08;
+    const range = clamp(near.length ? near[near.length - 1] - near[0] + 500 : 1900, 1600, 2800);
+    const yOf = c => H / 2 - (c - this.center) / range * H;
+
+    // the chosen phrase
+    if (this.a != null) {
+      const x0 = xOf(this.a), x1 = this.b != null ? xOf(this.b) : x0;
+      g.fillStyle = 'rgba(242, 163, 58, .09)';
+      g.fillRect(x0, 0, x1 - x0, H);
+      g.strokeStyle = '#f2a33a'; g.lineWidth = 2;
+      for (const x of this.b != null ? [x0, x1] : [x0]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); }
+    }
+
+    // swara lines
+    const raga = ALL_RAGAS.get(this.item.raga), inRaga = raga ? new Set(RF.prep(raga).all) : null;
+    g.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    g.textAlign = 'right'; g.textBaseline = 'middle';
+    for (let n = Math.ceil((this.center - range / 2) / 100); n <= Math.floor((this.center + range / 2) / 100); n++) {
+      const off = RF.mod12(n), y = Math.round(yOf(n * 100)) + 0.5, inR = !inRaga || inRaga.has(off);
+      g.strokeStyle = off === 0 ? 'rgba(242, 163, 58, .45)' : `rgba(236, 234, 228, ${inR ? 0.13 : 0.04})`;
+      g.lineWidth = off === 0 ? 1.5 : 1;
+      g.beginPath(); g.moveTo(gutter, y); g.lineTo(W, y); g.stroke();
+      if (!inR) continue;
+      g.fillStyle = off === 0 ? '#f2a33a' : 'rgba(236, 234, 228, .6)';
+      g.fillText(LETTERS[off], gutter - 8, y);
+    }
+
+    // the voice
+    g.save();
+    g.beginPath(); g.rect(gutter, 0, W - gutter, H); g.clip();
+    g.lineWidth = 3; g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = '#f2a33a';
+    g.beginPath();
+    let prev = null;
+    for (let i = i0; i < i1; i++) {
+      const c = this.cents[i];
+      if (c == null) { prev = null; continue; }
+      const x = xOf(i * this.hop), y = yOf(c - base);
+      if (prev == null || Math.abs(c - prev) > 500) g.moveTo(x, y); else g.lineTo(x, y);
+      prev = c;
+    }
+    g.stroke();
+    // held notes, named where each starts
+    g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillStyle = '#eceae4';
+    let lastX = -1e9, lastY = 0;
+    for (const nt of this.notes) {
+      if (nt.end < t0) continue;
+      if (nt.start > t1) break;
+      const c = nt.n * 100 - (this.sa - 9) * 100, x = xOf(nt.start), y = yOf(c) - 6;
+      if (x - lastX < 16 && Math.abs(y - lastY) < 14) continue;
+      g.fillText(LETTERS[RF.mod12(Math.round(c / 100))], x, y);
+      lastX = x; lastY = y;
+    }
+    g.restore();
+    g.strokeStyle = 'rgba(236, 234, 228, .7)'; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(nowX, 0); g.lineTo(nowX, H); g.stroke();
+
+    // overview with the window on it
+    const oc = $('recOver');
+    if (!this.over || this.over.width !== Math.round(oc.clientWidth * (window.devicePixelRatio || 1))) this.drawOverview();
+    const o = this.fit(oc), L = this.length || 1;
+    o.g.drawImage(this.over, 0, 0, o.W, o.H);
+    o.g.fillStyle = 'rgba(242, 163, 58, .7)';
+    for (const p of this.mem.phrases || []) o.g.fillRect(p.a / L * o.W, o.H - 3, Math.max(2, (p.b - p.a) / L * o.W), 3);
+    o.g.fillStyle = '#eceae4';
+    o.g.fillRect(t / L * o.W - 1, 0, 2, o.H);
+  },
+};
+
+$('recBtn').onclick = () => Rec.open();
+$('recBack').onclick = () => { if (Rec.item) { Rec.leave(); Rec.showList(); } else Rec.close(); };
+$('recPlay').onclick = () => Rec.toggle();
+$('recPrev').onclick = () => Rec.step(-1);
+$('recNext').onclick = () => Rec.step(1);
+$('recA').onclick = () => Rec.setA();
+$('recB').onclick = () => Rec.setB();
+$('recFrom').onclick = () => Rec.fromA();
+$('recLoop').onclick = () => { Rec.loop = !Rec.loop; Rec.ui(); };
+$('recClearAB').onclick = () => Rec.clearAB();
+$('recSave').onclick = () => Rec.save();
+$('recSaDown').onclick = () => Rec.setSa(Rec.sa - 1);
+$('recSaUp').onclick = () => Rec.setSa(Rec.sa + 1);
+document.querySelectorAll('[data-speed]').forEach(b => { b.onclick = () => Rec.speed(Number(b.dataset.speed)); });
+document.querySelectorAll('[data-track]').forEach(b => { b.onclick = () => Rec.setTrack(b.dataset.track); });
+document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => { Rec.span = clamp(Rec.span * (Number(b.dataset.zoom) > 0 ? 1.5 : 1 / 1.5), 3, 40); }; });
+
+// At the end of the audio a loop whose end is the very end starts again.
+Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.fromA(); });
+
+// Drag the notes to move through them; drag or tap the overview to jump.
+(() => {
+  const drag = (el, start, move) => {
+    let d = null;
+    el.addEventListener('pointerdown', e => { if (!Rec.item) return; el.setPointerCapture(e.pointerId); d = { id: e.pointerId, x: e.clientX, v: start(e) }; });
+    el.addEventListener('pointermove', e => { if (d && e.pointerId === d.id) move(e, d); });
+    const end = e => { if (d && e.pointerId === d.id) d = null; };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+  };
+  const cv = $('recCanvas');
+  drag(cv, () => Rec.now, (e, d) => Rec.seek(d.v - (e.clientX - d.x) / ((cv.clientWidth - 30) / Rec.span)));
+  const over = $('recOver');
+  const jump = e => { const r = over.getBoundingClientRect(); Rec.seek((e.clientX - r.left) / r.width * Rec.length); };
+  drag(over, jump, jump);
+})();
+
+document.addEventListener('keydown', e => {
+  if ($('recView').hidden || !Rec.item || e.metaKey || e.ctrlKey) return;
+  const act = { ' ': () => Rec.toggle(), a: () => Rec.setA(), b: () => Rec.setB(), r: () => Rec.fromA(), l: () => $('recLoop').click(),
+    ArrowLeft: () => Rec.seek(Rec.now - 2), ArrowRight: () => Rec.seek(Rec.now + 2) }[e.key];
+  if (act) { e.preventDefault(); act(); }
+});

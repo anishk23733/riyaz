@@ -74,6 +74,9 @@
       <button id="libraryBtn" class="icon-btn lib-btn" style="display:none" aria-label="Library: aalaps and taans">
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 3v12M6 3v12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M9.2 3.4l2.9-.8 3.4 12-2.9.8z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
       </button>
+      <button id="recBtn" class="icon-btn" aria-label="Recordings: practise along with performances">
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M7.2 6l4.8 3-4.8 3z" fill="currentColor"/></svg>
+      </button>
       <button id="phrasesBtn" class="icon-btn" aria-label="Aaroh, avaroh, pakad and phrases">
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M7 13.5V3.5l8-1.8v10" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/><circle cx="5" cy="13.5" r="2" fill="currentColor"/><circle cx="13" cy="11.7" r="2" fill="currentColor"/></svg>
       </button>
@@ -365,6 +368,41 @@
 
   </div>
 
+  <!-- Recordings: performances in library/, their sung line, and practice loops (recordings.js) -->
+  <section id="recView" class="rec" aria-label="Recordings" hidden>
+    <div class="rec-head">
+      <button id="recBack" class="sn-btn">Back</button>
+      <div class="rec-title"><b id="recName">Recordings</b><span id="recSub"></span></div>
+      <div id="recTools" class="rec-tools" hidden>
+        <span class="rec-sa"><button id="recSaDown" class="sn-btn" aria-label="Sa down a semitone">‹</button><span>Sa <b id="recSa"></b></span><button id="recSaUp" class="sn-btn" aria-label="Sa up a semitone">›</button></span>
+        <div id="recTrack" class="seg small-seg sn-axis"><button data-track="audio">Full</button><button data-track="voice">Voice</button></div>
+        <div id="recSpeed" class="seg small-seg sn-axis"><button data-speed="0.5">½×</button><button data-speed="0.75">¾×</button><button data-speed="1">1×</button></div>
+      </div>
+    </div>
+    <div id="recList" class="rec-list"></div>
+    <div id="recPlayer" class="rec-player" hidden>
+      <canvas id="recOver" class="rec-over" aria-label="The whole recording: drag to move"></canvas>
+      <div class="rec-stage"><canvas id="recCanvas" aria-label="Sung notes: drag to move"></canvas></div>
+      <div class="rec-controls">
+        <button id="recPrev" class="sn-btn" aria-label="Previous phrase">⏮</button>
+        <button id="recPlay" class="sn-btn rec-play">Play</button>
+        <button id="recNext" class="sn-btn" aria-label="Next phrase">⏭</button>
+        <button id="recA" class="sn-btn">Set start</button>
+        <button id="recB" class="sn-btn">Set end</button>
+        <button id="recFrom" class="sn-btn" disabled>↺ From start</button>
+        <button id="recLoop" class="sn-btn">Loop</button>
+        <button id="recClearAB" class="sn-btn" hidden>✕</button>
+        <span id="recInfo" class="rec-info"></span>
+        <div class="seg small-seg sn-axis" id="recZoom"><button data-zoom="-1" aria-label="Zoom in">+</button><button data-zoom="1" aria-label="Zoom out">−</button></div>
+      </div>
+      <div class="rec-phrases">
+        <button id="recSave" class="sn-btn" disabled>Save phrase</button>
+        <div id="recSaved" class="rec-saved"></div>
+      </div>
+      <audio id="recAudio" preload="auto" playsinline></audio>
+    </div>
+  </section>
+
   <script src="ragas.js"></script>
   <script src="taals.js"></script>
   <script src="app.js"></script>
@@ -372,6 +410,7 @@
   <script src="sing.js"></script>
   <script src="ragafind.js"></script>
   <script src="keys.js"></script>
+  <script src="recordings.js"></script>
   <script src="phrases.js"></script>
   <script src="library.js"></script>
   <script src="exercises.js"></script>
