@@ -1,5 +1,5 @@
 'use strict';
-/* global $, S, esc, clamp, save, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
+/* global $, S, esc, clamp, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
 
 // =====================================================================
 // Recordings: performances kept in library/ (added with tools/library/add.py), shown as the
@@ -7,12 +7,12 @@
 // at any speed, and save the phrases you're working on.
 // =====================================================================
 const Rec = {
-  items: null, item: null, hop: 0.02, cents: [], an: null, notes: [], phrases: [],
-  sa: 0, a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
+  items: null, item: null, hop: 0.02, cents: [], maybe: [], an: null, notes: [], phrases: [],
+  sa: 0, shift: 0, sung: [], a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
   audio: $('recAudio'),
   keys: new Map(), lit: null, // the pads / keys under the timeline, by semitones from A4
 
-  // What's remembered for each recording: Sa, speed, position and saved phrases.
+  // What's remembered for each recording: pitch shift, speed, position and saved phrases.
   memory() {
     try { return JSON.parse(localStorage.getItem('riyaz-rec') || '{}'); } catch { return {}; }
   },
@@ -80,6 +80,7 @@ const Rec = {
     this.item = item;
     this.hop = data.hop;
     this.cents = data.cents; // cents above A4 every `hop` seconds, null where no voice
+    this.maybe = data.maybe || []; // where there is singing but the pitch is only a guess
     // the finder's reading of it: held notes (for Sa and labels) and phrases (split at pauses)
     const pts = [];
     this.cents.forEach((c, i) => { if (c != null) pts.push({ t: i * this.hop, a: c }); });
@@ -87,7 +88,9 @@ const Rec = {
     this.notes = this.an.notes;
     this.phrases = this.an.phrases.filter(p => p.end - p.start >= 0.6);
     const m = this.mem;
-    this.sa = m.sa != null ? m.sa : this.findSa();
+    this.sa = this.findSa(); // the singer's: fixed for the whole recording
+    this.shift = m.shift || 0; // semitones the playback is moved, for singing along in your range
+    this.sung = this.sections();
     this.a = this.b = null;
     this.loop = false;
     this.loops = 0;
@@ -99,8 +102,7 @@ const Rec = {
     $('recSub').textContent = item.title;
     $('recTrack').hidden = !item.voice;
     this.track = 'audio';
-    this.audio.src = `library/${item.id}/audio.mp3`;
-    this.audio.addEventListener('loadedmetadata', () => { this.audio.currentTime = m.at || 0; }, { once: true });
+    this.source(m.at || 0, false);
     this.speed(m.speed || 1);
     this.ui();
     this.buildKeys();
@@ -139,14 +141,42 @@ const Rec = {
   // The full recording, or the separated voice alone.
   setTrack(name) {
     if (name === this.track) return;
-    const at = this.now, playing = !this.audio.paused;
     this.track = name;
-    this.audio.src = `library/${this.item.id}/${name}.mp3`;
+    this.source(this.now, !this.audio.paused);
+    this.ui();
+  },
+  // Point the player at the chosen track and pitch, and carry on from `at`. A shifted copy is made
+  // by the local server (tools/library/serve.py) the first time, which takes a little while.
+  async source(at, playing) {
+    const url = `library/${this.item.id}/${this.track}.mp3` + (this.shift ? `?shift=${this.shift}` : '');
+    const turn = this.turn = (this.turn || 0) + 1;
+    this.audio.pause();
+    if (this.shift) {
+      $('recSub').textContent = 'Changing the pitch…';
+      let ok = false;
+      try { ok = (await fetch(url, { method: 'HEAD' })).ok; } catch {}
+      if (turn !== this.turn || !this.item) return; // you've moved on
+      if (!ok) { this.shift = 0; this.ui(); this.buildKeys(); this.source(at, playing); return; }
+      $('recSub').textContent = this.item.title;
+    } else $('recSub').textContent = this.item.title;
+    this.audio.src = url;
     this.audio.addEventListener('loadedmetadata', () => {
+      if (turn !== this.turn) return;
       this.audio.currentTime = at;
       if (playing) this.audio.play().catch(() => {});
     }, { once: true });
+  },
+  setShift(n) {
+    n = clamp(n, -7, 7);
+    if (n === this.shift) return;
+    // still waiting for the last one: keep the place and whether it was playing
+    const waiting = this.audio.readyState === 0 && this.resume;
+    this.resume = waiting || { at: this.now, playing: !this.audio.paused };
+    this.shift = n;
+    this.remember({ shift: n });
     this.ui();
+    this.buildKeys();
+    this.source(this.resume.at, this.resume.playing);
   },
 
   setA() {
@@ -198,41 +228,30 @@ const Rec = {
     this.ui();
   },
 
-  setSa(pc) {
-    this.sa = (pc + 12) % 12;
-    this.remember({ sa: this.sa });
-    this.ui();
-    this.buildKeys();
-    this.drawOverview();
-  },
-
   time(s) {
     const m = Math.floor(s / 60);
     return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
   },
 
-  // Pads (swaras, the raga's notes wide) or keys (note names) over the singer's range.
+  // Pads over the singer's range, the raga's notes wide.
   buildKeys() {
-    const el = $('recKeys'), piano = S.recKeys === 'keys';
+    const el = $('recKeys');
     el.textContent = '';
-    el.classList.toggle('piano', piano);
     this.keys = new Map();
     this.lit = null;
-    document.querySelectorAll('[data-recview]').forEach(b => b.classList.toggle('sel', b.dataset.recview === (piano ? 'keys' : 'pads')));
-    // his middle Sa, and how far below and above it he mostly goes
+    // the singer's middle Sa, and how far below and above it they mostly go
     const sa = RF.saOctave(this.an, RF.mod12(this.sa - 9));
     const ns = this.an.notes.map(x => x.n - sa).sort((a, b) => a - b);
     const at = q => (ns.length ? ns[Math.floor(q * (ns.length - 1))] : 0);
     const lo = clamp(at(0.01), -12, -5), hi = clamp(at(0.99), 14, 24);
     const raga = ALL_RAGAS.get(this.item.raga), inRaga = raga ? new Set(RF.prep(raga).all) : null;
     for (let i = lo; i <= hi; i++) {
-      const n = sa + i, off = RF.mod12(i), name = NOTE_NAMES[RF.mod12(n + 9)];
+      const n = sa + i, off = RF.mod12(i);
       const b = document.createElement('button');
-      b.className = 'rk' + (off === 0 ? ' sa' : '') + (inRaga && !inRaga.has(off) ? ' out' : '') + (name.length > 1 ? ' black' : '');
-      const swara = swaraText(LETTERS[off], Math.floor(i / 12));
-      b.innerHTML = piano ? `<small>${swara}</small><span>${name}</span>` : `<span>${swara}</span>`;
-      b.setAttribute('aria-label', `${swara} ${name}`);
-      this.press(b, 69 + n);
+      b.className = 'rk' + (off === 0 ? ' sa' : '') + (inRaga && !inRaga.has(off) ? ' out' : '');
+      b.textContent = swaraText(LETTERS[off], Math.floor(i / 12));
+      b.setAttribute('aria-label', `${b.textContent} ${NOTE_NAMES[RF.mod12(n + 9 + this.shift)]}`);
+      this.press(b, 69 + n + this.shift);
       el.appendChild(b);
       this.keys.set(n, b);
     }
@@ -257,16 +276,19 @@ const Rec = {
 
   // Light the note being sung at the playhead.
   light() {
-    const i = Math.round(this.now / this.hop), c = this.cents[i] != null ? this.cents[i] : this.cents[i - 1];
-    const n = c == null ? null : Math.round((c - this.an.offset) / 100);
-    if (n === this.lit) return;
-    if (this.keys.has(this.lit)) this.keys.get(this.lit).classList.remove('cur');
-    if (this.keys.has(n)) this.keys.get(n).classList.add('cur');
-    this.lit = n;
+    const i = Math.round(this.now / this.hop), at = a => (a[i] != null ? a[i] : a[i - 1]);
+    const sure = at(this.cents), c = sure != null ? sure : at(this.maybe);
+    const n = c == null ? null : Math.round((c - this.an.offset) / 100), cls = sure != null ? 'cur' : 'guess';
+    const lit = n == null ? null : n + cls;
+    if (lit === this.lit) return;
+    for (const b of this.keys.values()) b.classList.remove('cur', 'guess');
+    if (this.keys.has(n)) this.keys.get(n).classList.add(cls);
+    this.lit = lit;
   },
 
   ui() {
-    $('recSa').textContent = NOTE_NAMES[this.sa];
+    $('recSa').textContent = NOTE_NAMES[RF.mod12(this.sa + this.shift)];
+    $('recShift').textContent = this.shift ? `${this.shift > 0 ? '+' : '−'}${Math.abs(this.shift)}` : '';
     document.querySelectorAll('[data-track]').forEach(b => b.classList.toggle('sel', b.dataset.track === this.track));
     $('recA').classList.toggle('sel', this.a != null);
     $('recB').classList.toggle('sel', this.b != null);
@@ -308,20 +330,35 @@ const Rec = {
     return { g, W, H };
   },
 
-  // The whole recording: where the voice is, saved phrases, and where you are.
+  // Stretches of singing: pauses under four seconds (a breath) do not break one.
+  sections() {
+    const out = [];
+    for (let i = 0; i < this.cents.length; i++) {
+      if (this.cents[i] == null && this.maybe[i] == null) continue;
+      const t = i * this.hop, last = out[out.length - 1];
+      if (last && t - last.end < 4) last.end = t; else out.push({ start: t, end: t });
+    }
+    return out.filter(x => x.end - x.start >= 1.5);
+  },
+
+  // A tap on the bar: on a lit stretch, go to the start of the phrase there (or to that very spot
+  // if the singing is too rough to have phrases); in a rest, to where the singing picks up.
+  skipTo(t) {
+    const here = this.sung.find(x => x.end > t);
+    const p = this.phrases.find(x => x.end > t);
+    if (p && p.start <= t) this.seek(p.start - 0.1);
+    else if (here && here.start <= t) this.seek(t);
+    else this.seek(here ? here.start - 0.1 : t);
+  },
+
+  // The whole recording: the lit stretches are singing. Saved phrases and where you are go on top.
   drawOverview() {
     const cv = $('recOver');
     if (!cv.clientWidth) return;
     const { g, W, H } = this.fit(cv);
-    const n = this.cents.length;
-    g.fillStyle = 'rgba(236, 234, 228, .3)';
-    for (let x = 0; x < W; x++) {
-      const i0 = Math.floor(x / W * n), i1 = Math.max(i0 + 1, Math.floor((x + 1) / W * n));
-      let k = 0;
-      for (let i = i0; i < i1; i++) if (this.cents[i] != null) k++;
-      const h = k / (i1 - i0) * (H - 8);
-      if (h > 0) g.fillRect(x, (H - h) / 2, 1, h);
-    }
+    const L = this.length || 1;
+    g.fillStyle = 'rgba(242, 163, 58, .55)';
+    for (const x of this.sung) g.fillRect(x.start / L * W, 4, Math.max(1, (x.end - x.start) / L * W), H - 8);
     const copy = document.createElement('canvas');
     copy.width = cv.width; copy.height = cv.height;
     copy.getContext('2d').drawImage(cv, 0, 0);
@@ -340,7 +377,10 @@ const Rec = {
 
     // follow the singer up and down
     const near = [];
-    for (let i = i0; i < i1; i++) if (this.cents[i] != null) near.push(this.cents[i] - base);
+    for (let i = i0; i < i1; i++) {
+      const c = this.cents[i] != null ? this.cents[i] : this.maybe[i];
+      if (c != null) near.push(c - base);
+    }
     near.sort((x, y) => x - y);
     let target = near.length ? (near[Math.floor(near.length * 0.05)] + near[Math.floor(near.length * 0.95)]) / 2 : this.center;
     if (target == null) target = 600;
@@ -374,6 +414,12 @@ const Rec = {
     // the voice
     g.save();
     g.beginPath(); g.rect(gutter, 0, W - gutter, H); g.clip();
+    // unsure readings first, as faint dots
+    g.fillStyle = 'rgba(242, 163, 58, .45)';
+    for (let i = i0; i < i1; i++) {
+      if (this.maybe[i] == null) continue;
+      g.beginPath(); g.arc(xOf(i * this.hop), yOf(this.maybe[i] - base), 1.7, 0, 7); g.fill();
+    }
     g.lineWidth = 3; g.lineJoin = 'round'; g.lineCap = 'round'; g.strokeStyle = '#f2a33a';
     g.beginPath();
     let prev = null;
@@ -405,7 +451,7 @@ const Rec = {
     if (!this.over || this.over.width !== Math.round(oc.clientWidth * (window.devicePixelRatio || 1))) this.drawOverview();
     const o = this.fit(oc), L = this.length || 1;
     o.g.drawImage(this.over, 0, 0, o.W, o.H);
-    o.g.fillStyle = 'rgba(242, 163, 58, .7)';
+    o.g.fillStyle = '#5ab0ff';
     for (const p of this.mem.phrases || []) o.g.fillRect(p.a / L * o.W, o.H - 3, Math.max(2, (p.b - p.a) / L * o.W), 3);
     o.g.fillStyle = '#eceae4';
     o.g.fillRect(t / L * o.W - 1, 0, 2, o.H);
@@ -423,9 +469,8 @@ $('recFrom').onclick = () => Rec.fromA();
 $('recLoop').onclick = () => { Rec.loop = !Rec.loop; Rec.ui(); };
 $('recClearAB').onclick = () => Rec.clearAB();
 $('recSave').onclick = () => Rec.save();
-$('recSaDown').onclick = () => Rec.setSa(Rec.sa - 1);
-$('recSaUp').onclick = () => Rec.setSa(Rec.sa + 1);
-document.querySelectorAll('[data-recview]').forEach(b => { b.onclick = () => { S.recKeys = b.dataset.recview; save(); Rec.buildKeys(); }; });
+$('recSaDown').onclick = () => Rec.setShift(Rec.shift - 1);
+$('recSaUp').onclick = () => Rec.setShift(Rec.shift + 1);
 document.querySelectorAll('[data-speed]').forEach(b => { b.onclick = () => Rec.speed(Number(b.dataset.speed)); });
 document.querySelectorAll('[data-track]').forEach(b => { b.onclick = () => Rec.setTrack(b.dataset.track); });
 document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => { Rec.span = clamp(Rec.span * (Number(b.dataset.zoom) > 0 ? 1.5 : 1 / 1.5), 3, 40); }; });
@@ -433,7 +478,7 @@ document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => { Rec.
 // At the end of the audio a loop whose end is the very end starts again.
 Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.fromA(); });
 
-// Drag the notes to move through them; drag or tap the overview to jump.
+// Drag the notes to move through them. On the bar, a tap goes to the singing there; a drag scrubs.
 (() => {
   const drag = (el, start, move) => {
     let d = null;
@@ -446,8 +491,10 @@ Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.f
   const cv = $('recCanvas');
   drag(cv, () => Rec.now, (e, d) => Rec.seek(d.v - (e.clientX - d.x) / ((cv.clientWidth - 30) / Rec.span)));
   const over = $('recOver');
-  const jump = e => { const r = over.getBoundingClientRect(); Rec.seek((e.clientX - r.left) / r.width * Rec.length); };
-  drag(over, jump, jump);
+  const at = e => { const r = over.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * Rec.length; };
+  let moved = false;
+  drag(over, () => { moved = false; }, (e, d) => { if (moved || Math.abs(e.clientX - d.x) > 6) { moved = true; Rec.seek(at(e)); } });
+  over.addEventListener('pointerup', e => { if (Rec.item && !moved) Rec.skipTo(at(e)); });
 })();
 
 document.addEventListener('keydown', e => {

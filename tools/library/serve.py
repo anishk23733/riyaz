@@ -2,11 +2,30 @@
 
   python3 tools/library/serve.py [port]     then open http://localhost:8000
 """
-import http.server, os, re, sys
+import http.server, os, re, subprocess, sys, tempfile, threading
 from functools import partial
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
+SHIFTED = Path(tempfile.gettempdir()) / 'riyaz-shift'  # pitch-shifted copies, remade if cleared
+rendering = threading.Lock()
+
+
+def shifted(path, semitones):
+    """A copy of an mp3 moved by some semitones at the same speed, made once."""
+    st = os.stat(path)
+    out = SHIFTED / f'{Path(path).stem}-{st.st_size}-{int(st.st_mtime)}-{semitones:+d}.mp3'
+    with rendering:
+        if not out.exists():
+            SHIFTED.mkdir(exist_ok=True)
+            rate, factor = 44100, 2 ** (semitones / 12)
+            part = out.with_suffix('.part.mp3')
+            subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', path, '-af',
+                            f'aresample={rate},asetrate={rate * factor:.0f},aresample={rate},atempo={1 / factor:.6f}',
+                            '-b:a', '96k', str(part)], check=True)
+            part.replace(out)
+    return str(out)
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -14,7 +33,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.left = None
         m = re.match(r'bytes=(\d*)-(\d*)$', self.headers.get('Range', ''))
         path = self.translate_path(self.path)
-        if not m or not any(m.groups()) or not os.path.isfile(path):
+        shift = parse_qs(urlsplit(self.path).query).get('shift', [''])[0]
+        if re.fullmatch(r'[+-]?[1-7]', shift) and path.endswith('.mp3') and os.path.isfile(path):
+            try:
+                path = shifted(path, int(shift))
+            except (OSError, subprocess.CalledProcessError):
+                self.send_error(500, 'Could not change the pitch')
+                return None
+            if not m or not any(m.groups()):
+                return self.whole(path)
+        elif not m or not any(m.groups()) or not os.path.isfile(path):
             return super().send_head()
         size = os.path.getsize(path)
         a, b = m.groups()
@@ -30,6 +58,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.send_header('Content-Type', self.guess_type(path))
         self.send_header('Content-Range', f'bytes {start}-{end}/{size}')
         self.send_header('Content-Length', str(self.left))
+        self.end_headers()
+        return f
+
+    def whole(self, path):
+        f = open(path, 'rb')
+        self.send_response(200)
+        self.send_header('Content-Type', self.guess_type(path))
+        self.send_header('Content-Length', str(os.path.getsize(path)))
         self.end_headers()
         return f
 

@@ -377,14 +377,14 @@
       <button id="recBack" class="sn-btn">Back</button>
       <div class="rec-title"><b id="recName">Recordings</b><span id="recSub"></span></div>
       <div id="recTools" class="rec-tools" hidden>
-        <span class="rec-sa"><button id="recSaDown" class="sn-btn" aria-label="Sa down a semitone">‹</button><span>Sa <b id="recSa"></b></span><button id="recSaUp" class="sn-btn" aria-label="Sa up a semitone">›</button></span>
+        <span class="rec-sa"><button id="recSaDown" class="sn-btn" aria-label="Play a semitone lower">‹</button><span>Sa <b id="recSa"></b> <em id="recShift"></em></span><button id="recSaUp" class="sn-btn" aria-label="Play a semitone higher">›</button></span>
         <div id="recTrack" class="seg small-seg sn-axis"><button data-track="audio">Full</button><button data-track="voice">Voice</button></div>
         <div id="recSpeed" class="seg small-seg sn-axis"><button data-speed="0.5">½×</button><button data-speed="0.75">¾×</button><button data-speed="1">1×</button></div>
       </div>
     </div>
     <div id="recList" class="rec-list"></div>
     <div id="recPlayer" class="rec-player" hidden>
-      <canvas id="recOver" class="rec-over" aria-label="The whole recording: drag to move"></canvas>
+      <canvas id="recOver" class="rec-over" aria-label="The whole recording: tap the lit parts to hear the singing, or drag"></canvas>
       <div class="rec-stage"><canvas id="recCanvas" aria-label="Sung notes: drag to move"></canvas></div>
       <div id="recKeys" class="rec-keys" aria-label="The note being sung"></div>
       <div class="rec-controls">
@@ -402,7 +402,6 @@
       <div class="rec-phrases">
         <button id="recSave" class="sn-btn" disabled>Save phrase</button>
         <div id="recSaved" class="rec-saved"></div>
-        <div class="seg small-seg sn-axis" role="group" aria-label="Pads or keys"><button data-recview="pads">Pads</button><button data-recview="keys">Keys</button></div>
       </div>
       <audio id="recAudio" preload="auto" playsinline></audio>
     </div>

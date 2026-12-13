@@ -63,42 +63,85 @@ def decode(path):
     return np.frombuffer(raw, dtype=np.float32).copy()
 
 
-def track(voice):
+def crepe(samples):
+    """Pitch (Hz) and how periodic the sound is, every HOP seconds."""
     import torch, torchcrepe
     device = 'mps' if torch.backends.mps.is_available() else 'cpu'
     hop = int(SR * HOP)
-    f0, per = torchcrepe.predict(torch.from_numpy(voice)[None], SR, hop, 65, 1000, 'full',
+    f0, per = torchcrepe.predict(torch.from_numpy(samples)[None], SR, hop, 65, 1000, 'full',
                                  batch_size=512, device=device, return_periodicity=True)
     per = torchcrepe.filter.median(per, 3)[0].cpu().numpy()
-    f0 = f0[0].cpu().numpy()
+    return f0[0].cpu().numpy(), per
+
+
+def track(voice, mix=None):
+    """`mix` is the recording with its accompaniment, used to back up unsure readings."""
+    f0, per = crepe(voice)
+    hop = int(SR * HOP)
     # loudness of each frame, to leave out bleed from the accompaniment while the singer rests
     pad = np.pad(voice, (512, 512 + hop))
     rms = np.array([np.sqrt(np.mean(pad[i * hop:i * hop + 1024] ** 2)) for i in range(len(f0))])
     loud = np.percentile(rms, 95)
-    ok = (per >= 0.5) & (rms >= max(0.003, 0.08 * loud))
-    # cents above A4; null where there's no voice
-    return [int(round(1200 * np.log2(f / 440))) if v else None for f, v in zip(f0, ok)], len(voice) / SR
+    # sure: a clear tone, even if sung softly. While the singer rests the separated track is all
+    # but silent, so the loudness floor is what keeps the tanpura out.
+    ok = (per >= 0.5) & (rms >= max(0.003, 0.03 * loud))
+    # a best guess: plainly singing, but noisy or too fast to be certain (gamak, applause over it)
+    cents = 1200 * np.log2(f0 / 440)  # above A4
+    backed = per >= 0.1
+    if mix is not None:  # or the full recording reads the same, within a semitone
+        other = 1200 * np.log2(crepe(mix)[0] / 440)
+        n = min(len(cents), len(other))
+        backed[:n] |= np.abs(cents[:n] - other[:n]) < 100
+    guess = ~ok & backed & (rms >= max(0.003, 0.08 * loud))
+    keep = lambda mask: [int(round(c)) if m else None for c, m in zip(cents, mask)]
+    return keep(ok), keep(steady(cents, guess)), len(voice) / SR
+
+
+def steady(cents, mask, frames=5, step=250):
+    """Keep only guesses that hang together for `frames` readings without leaping about."""
+    out = np.zeros_like(mask)
+    start = 0
+    for i in range(1, len(mask) + 1):
+        if i == len(mask) or not mask[i] or not mask[i - 1] or abs(cents[i] - cents[i - 1]) > step:
+            if i - start >= frames and mask[start]:
+                out[start:i] = True
+            start = i
+    return out
 
 
 def mp3(src, dst, rate):
     run('ffmpeg', '-v', 'error', '-y', '-i', src, '-ac', '1', '-b:a', rate, '-map_metadata', '-1', dst)
 
 
+def write_pitch(out, cents, maybe):
+    (out / 'pitch.json').write_text(json.dumps({'hop': HOP, 'cents': cents, 'maybe': maybe}, separators=(',', ':')))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('source', help='YouTube (or other) URL, or an audio file')
-    ap.add_argument('--artist', required=True)
-    ap.add_argument('--raga', required=True, help="as the app names it, e.g. 'Todi (Miyan ki)'")
+    ap.add_argument('source', nargs='?', help='YouTube (or other) URL, or an audio file')
+    ap.add_argument('--retrack', metavar='DIR', help='track the pitch of an entry already in the library again')
+    ap.add_argument('--artist')
+    ap.add_argument('--raga', help="as the app names it, e.g. 'Todi (Miyan ki)'")
     ap.add_argument('--title', default='')
     ap.add_argument('--no-separate', action='store_true', help='the recording is a voice alone')
     args = ap.parse_args()
+    if args.retrack:
+        out = Path(args.retrack)
+        voice = out / 'voice.mp3'
+        mix = decode(out / 'audio.mp3')
+        cents, maybe, _ = track(decode(voice), mix) if voice.exists() else track(mix)
+        write_pitch(out, cents, maybe)
+        return
+    if not (args.source and args.artist and args.raga):
+        ap.error('a source, --artist and --raga are needed')
 
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
         audio, info = fetch(args.source, work)
         voice = audio if args.no_separate else separate(audio, work)
         print('Tracking the pitch…', flush=True)
-        cents, seconds = track(decode(voice))
+        cents, maybe, seconds = track(decode(voice), None if args.no_separate else decode(audio))
 
         base = LIB / slug(args.artist) / slug(args.raga)
         out, n = base, 2
@@ -108,7 +151,7 @@ def main():
         mp3(audio, out / 'audio.mp3', '96k')
         if not args.no_separate:
             mp3(voice, out / 'voice.mp3', '64k')
-        (out / 'pitch.json').write_text(json.dumps({'hop': HOP, 'cents': cents}, separators=(',', ':')))
+        write_pitch(out, cents, maybe)
 
     index = LIB / 'index.json'
     items = json.loads(index.read_text()) if index.exists() else []
