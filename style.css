@@ -1005,8 +1005,8 @@ button:focus:not(:focus-visible) { outline: none; }
 #singView.keys #singNotes, #singView.keys #singAxis, #singView.keys #singLive, #singView.keys .sing-stage { display: none; }
 #singView.keys .keys-stage { display: flex; }
 .keys-stage { flex: 1; min-height: 0; flex-direction: column; gap: 6px; padding: 4px 12px 4px 10px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
-.kb-scroll { flex: 1; min-height: 130px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-.kb-board { height: 100%; min-width: var(--kb-min, 0); display: flex; flex-direction: column; gap: 3px; }
+.kb-scroll { flex: 1; min-height: 130px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.kb-board { height: 100%; width: var(--kb-width, 100%); display: flex; flex-direction: column; gap: 3px; }
 .kb-grid { display: grid; gap: 2px; }
 .kb-bars { flex: 1; min-height: 0; grid-template-rows: 100%; }
 .kb-col { display: flex; align-items: flex-end; justify-content: center; min-height: 0; }
@@ -1016,11 +1016,14 @@ button:focus:not(:focus-visible) { outline: none; }
 .kb-key.black { height: 72%; background: var(--surface); gap: 1px; }
 .kb-key.light { color: var(--pressed-ink); }
 .kb-key b { font-size: 12px; font-variant-numeric: tabular-nums; }
-.kb-key.cur { box-shadow: inset 0 0 0 3px var(--accent); }
 .kb-strip { flex: none; margin-top: 4px; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
 .kb-sw { height: 36px; min-width: 0; display: flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--surface-2); color: var(--muted); font-size: 16px; font-weight: 700; }
 .kb-sw.sung { background: var(--sa-bg); color: var(--accent); }
 .kb-sw.sa { background: var(--accent); color: var(--accent-ink); }
+.kb-col span.weak { opacity: .35; }
+/* the note you're singing right now: green, over everything else */
+.kb-key.cur, .kb-sw.cur { background: #4fd66b !important; color: #07230d; }
+.kb-col span.cur { background: #4fd66b; opacity: 1; }
 .kb-controls { flex: none; display: flex; align-items: center; gap: 6px; }
 .kb-controls #kbDown, .kb-controls #kbUp { width: 40px; padding: 0; font-size: 18px; }
 .kb-read { flex: 1; min-width: 0; font-size: 13px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

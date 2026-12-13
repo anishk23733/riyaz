@@ -10,10 +10,13 @@
 // =====================================================================
 const WESTERN = { Kalyan: 'Lydian', Bilawal: 'major', Khamaj: 'Mixolydian', Kafi: 'Dorian', Asavari: 'natural minor', Bhairavi: 'Phrygian', Bhairav: 'double harmonic' };
 const mod12 = n => ((n % 12) + 12) % 12;
+const KB_VIEW = 24;       // keys across the screen; the rest are a swipe away
+const FOLLOW_AFTER = 4000; // ms after you scroll before the keyboard follows your voice again
 
 const Keys = {
   sa: null, appSa: null, open: false, an: null, lo: 0, count: 0, cells: [], last: 0, dataKey: '', cardsKey: '',
   play: null, // { name, voice, timer }
+  touched: -1e9, place: true, // when you last scrolled it yourself; whether to scroll to the notes
 
   shown() { return S.singView === 'keys'; },
 
@@ -37,6 +40,7 @@ const Keys = {
 
   reset() {
     this.stop();
+    this.place = true;
     this.dataKey = '';
     this.last = 0;
   },
@@ -57,7 +61,11 @@ const Keys = {
       this.an = RF.analyse(pts, 0);
       this.draw();
     }
-    this.cells.forEach(c => c.key.classList.toggle('cur', c.midi === cur));
+    this.cells.forEach(c => {
+      const on = c.midi === cur;
+      for (const el of [c.key, c.sw, c.bar]) el.classList.toggle('cur', on);
+    });
+    if (cur != null && now - this.touched > FOLLOW_AFTER) this.reveal(cur);
     $('kbStatus').textContent = !Sing.listening ? 'Paused' : cur == null ? 'Listening' : `Listening · ${NOTE_NAMES[mod12(cur)]}${Math.floor(cur / 12) - 1}`;
     $('kbPause').textContent = Sing.listening ? 'Pause' : 'Resume';
   },
@@ -69,27 +77,37 @@ const Keys = {
     return sec;
   },
 
-  // Which keys to show: whole octaves, two at least, three at most.
+  // Every key there is to scroll to: C2 to B5, further if you sang beyond that.
   range(sec) {
     const ms = [...sec.keys()].filter(m => sec.get(m) >= 0.3);
-    if (!ms.length) return { lo: 12 * (S.saOct + 1), count: 24 };
-    let lo = Math.floor(Math.min(...ms) / 12) * 12, hi = Math.floor(Math.max(...ms) / 12) * 12 + 12;
-    if (hi - lo < 24) { if (lo > 12 * (S.saOct + 1)) lo -= 12; else hi += 12; }
-    if (hi - lo <= 36) return { lo, count: hi - lo };
-    let best = lo, most = -1; // wider than three octaves: the three you sang most in
-    for (let k = lo; k <= hi - 36; k += 12) {
-      let w = 0;
-      for (const [m, s] of sec) if (m >= k && m < k + 36) w += s;
-      if (w > most) { most = w; best = k; }
-    }
-    return { lo: best, count: 36 };
+    const lo = Math.min(36, ...ms.map(m => Math.floor(m / 12) * 12));
+    const hi = Math.max(84, ...ms.map(m => Math.floor(m / 12) * 12 + 12));
+    return { lo, count: hi - lo };
+  },
+
+  // Put a note in the middle of the screen if it's at or past an edge.
+  reveal(midi, smooth = true) {
+    const box = $('kbScroll'), c = this.cells[midi - this.lo];
+    if (!c || !box.clientWidth) return;
+    const w = c.key.offsetWidth, x = (midi - this.lo) * (box.scrollWidth / this.count);
+    if (smooth && x >= box.scrollLeft + w && x + w <= box.scrollLeft + box.clientWidth - w) return;
+    box.scrollTo({ left: x - box.clientWidth / 2 + w / 2, behavior: smooth ? 'smooth' : 'auto' });
+  },
+
+  // Which swaras you really sang, judged against each other rather than by the clock: not much
+  // less than your other notes, and not a small fraction of its komal / shuddha / tivra twin.
+  strong(t) {
+    const top = [...t].sort((a, b) => b - a).slice(0, 7).filter(x => x > 0);
+    const typical = top.reduce((a, b) => a + b, 0) / (top.length || 1);
+    const TWIN = { 1: 2, 2: 1, 3: 4, 4: 3, 5: 6, 6: 5, 8: 9, 9: 8, 10: 11, 11: 10 };
+    return t.map((x, i) => x >= 0.3 && x >= 0.25 * typical && !(TWIN[i] != null && x < 0.35 * t[TWIN[i]]));
   },
 
   build(lo, count) {
     this.lo = lo; this.count = count;
     const cols = `repeat(${count}, minmax(0, 1fr))`;
     for (const id of ['kbBars', 'kbKeys', 'kbStrip']) { $(id).style.gridTemplateColumns = cols; $(id).textContent = ''; }
-    $('kbScroll').style.setProperty('--kb-min', count * 22 + 'px');
+    $('kbScroll').style.setProperty('--kb-width', count / KB_VIEW * 100 + '%');
     this.cells = [];
     const add = (parent, cls) => { const d = document.createElement('div'); d.className = cls; $(parent).appendChild(d); return d; };
     for (let i = 0; i < count; i++) {
@@ -106,18 +124,34 @@ const Keys = {
 
   draw() {
     const sec = this.seconds(), { lo, count } = this.range(sec);
-    if (lo !== this.lo || count !== this.count || !this.cells.length) this.build(lo, count);
+    if (lo !== this.lo || count !== this.count || !this.cells.length) {
+      // keys added below shift everything along: keep what's on screen where it is
+      const box = $('kbScroll'), added = this.cells.length ? this.lo - lo : 0, w = this.cells.length ? box.scrollWidth / this.count : 0;
+      const left = box.scrollLeft;
+      this.build(lo, count);
+      box.scrollLeft = left + added * w;
+    }
+    if (this.place && $('kbScroll').clientWidth) {
+      // start on what you've sung, or on your Sa's octave
+      const notes = [...sec.keys()].filter(m => sec.get(m) >= 0.3).sort((a, b) => a - b);
+      this.reveal(notes.length ? notes[notes.length >> 1] : 12 * (S.saOct + 1) + 7, false);
+      this.place = false;
+    }
     const max = Math.max(4, ...sec.values());
+    const strong = this.strong(this.bySwara());
     for (const c of this.cells) {
-      const s = sec.get(c.midi) || 0, f = s / max, a = s >= 0.3 ? 0.25 + 0.75 * f : 0;
+      const off = mod12(c.midi - this.sa);
+      // a barely-used note stays faint, however many seconds it adds up to
+      const s = sec.get(c.midi) || 0, f = s / max, a = s < 0.3 ? 0 : strong[off] ? 0.3 + 0.7 * f : 0.1;
       c.bar.style.height = s >= 0.1 ? Math.max(3, f * 100) + '%' : '0';
       c.secs.textContent = s >= 1 ? Math.round(s) + 's' : '';
       // unsung keys are dark; the longer you sang a note, the whiter its key
       c.key.style.background = a ? `rgb(${[42, 42, 48].map((x, i) => Math.round(x + ([236, 234, 228][i] - x) * a)).join(',')})` : '';
       c.key.classList.toggle('light', a > 0.5);
-      const off = mod12(c.midi - this.sa);
+      c.bar.classList.toggle('weak', !strong[off]);
       c.sw.textContent = LETTERS[off];
-      c.sw.className = 'kb-sw' + (off === 0 ? ' sa' : s >= 0.3 ? ' sung' : '');
+      c.sw.classList.toggle('sa', off === 0);
+      c.sw.classList.toggle('sung', off !== 0 && s >= 0.3 && strong[off]);
     }
     this.drawScale();
   },
@@ -259,6 +293,8 @@ $('kbUp').onclick = () => Keys.slide(Keys.sa + 1);
 $('kbGuess').onclick = () => Keys.guess();
 $('kbSet').onclick = () => { S.saPc = Keys.sa; changedTuning(); Keys.dataKey = ''; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) Keys.stop(); });
+// scrolling the keyboard yourself (swipe or two fingers on a trackpad) stops it following for a bit
+for (const type of ['wheel', 'touchstart', 'pointerdown']) $('kbScroll').addEventListener(type, () => { Keys.touched = performance.now(); }, { passive: true });
 
 // Drag the sargam row sideways: it moves one key per semitone.
 (() => {
