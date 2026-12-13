@@ -1,5 +1,5 @@
 'use strict';
-/* global $, S, esc, clamp, save, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
+/* global $, S, esc, clamp, save, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
 
 // =====================================================================
 // Recordings: performances kept in library/ (added with tools/library/add.py), shown as the
@@ -10,6 +10,7 @@ const Rec = {
   items: null, item: null, hop: 0.02, cents: [], an: null, notes: [], phrases: [],
   sa: 0, a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
   audio: $('recAudio'),
+  keys: new Map(), lit: null, // the pads / keys under the timeline, by semitones from A4
 
   // What's remembered for each recording: Sa, speed, position and saved phrases.
   memory() {
@@ -102,6 +103,7 @@ const Rec = {
     this.audio.addEventListener('loadedmetadata', () => { this.audio.currentTime = m.at || 0; }, { once: true });
     this.speed(m.speed || 1);
     this.ui();
+    this.buildKeys();
     this.drawOverview();
     cancelAnimationFrame(this.raf);
     const tick = () => { this.raf = requestAnimationFrame(tick); this.frame(); };
@@ -200,12 +202,67 @@ const Rec = {
     this.sa = (pc + 12) % 12;
     this.remember({ sa: this.sa });
     this.ui();
+    this.buildKeys();
     this.drawOverview();
   },
 
   time(s) {
     const m = Math.floor(s / 60);
     return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+  },
+
+  // Pads (swaras, the raga's notes wide) or keys (note names) over the singer's range.
+  buildKeys() {
+    const el = $('recKeys'), piano = S.recKeys === 'keys';
+    el.textContent = '';
+    el.classList.toggle('piano', piano);
+    this.keys = new Map();
+    this.lit = null;
+    document.querySelectorAll('[data-recview]').forEach(b => b.classList.toggle('sel', b.dataset.recview === (piano ? 'keys' : 'pads')));
+    // his middle Sa, and how far below and above it he mostly goes
+    const sa = RF.saOctave(this.an, RF.mod12(this.sa - 9));
+    const ns = this.an.notes.map(x => x.n - sa).sort((a, b) => a - b);
+    const at = q => (ns.length ? ns[Math.floor(q * (ns.length - 1))] : 0);
+    const lo = clamp(at(0.01), -12, -5), hi = clamp(at(0.99), 14, 24);
+    const raga = ALL_RAGAS.get(this.item.raga), inRaga = raga ? new Set(RF.prep(raga).all) : null;
+    for (let i = lo; i <= hi; i++) {
+      const n = sa + i, off = RF.mod12(i), name = NOTE_NAMES[RF.mod12(n + 9)];
+      const b = document.createElement('button');
+      b.className = 'rk' + (off === 0 ? ' sa' : '') + (inRaga && !inRaga.has(off) ? ' out' : '') + (name.length > 1 ? ' black' : '');
+      const swara = swaraText(LETTERS[off], Math.floor(i / 12));
+      b.innerHTML = piano ? `<small>${swara}</small><span>${name}</span>` : `<span>${swara}</span>`;
+      b.setAttribute('aria-label', `${swara} ${name}`);
+      this.press(b, 69 + n);
+      el.appendChild(b);
+      this.keys.set(n, b);
+    }
+  },
+
+  // Holding a pad sounds it on the harmonium.
+  press(b, midi) {
+    let voice = null;
+    const up = () => { if (voice) voice.stop(false); voice = null; b.classList.remove('down'); };
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      unlock();
+      up();
+      b.setPointerCapture(e.pointerId);
+      voice = harmoniumVoice(midi);
+      b.classList.add('down');
+    });
+    b.addEventListener('pointerup', up);
+    b.addEventListener('pointercancel', up);
+    b.addEventListener('lostpointercapture', up);
+  },
+
+  // Light the note being sung at the playhead.
+  light() {
+    const i = Math.round(this.now / this.hop), c = this.cents[i] != null ? this.cents[i] : this.cents[i - 1];
+    const n = c == null ? null : Math.round((c - this.an.offset) / 100);
+    if (n === this.lit) return;
+    if (this.keys.has(this.lit)) this.keys.get(this.lit).classList.remove('cur');
+    if (this.keys.has(n)) this.keys.get(n).classList.add('cur');
+    this.lit = n;
   },
 
   ui() {
@@ -236,6 +293,7 @@ const Rec = {
     const info = `${this.time(this.now)} / ${this.time(this.length)}` + (this.loops ? ` · loop ${this.loops + 1}` : '');
     if ($('recInfo').textContent !== info) $('recInfo').textContent = info;
     this.draw();
+    this.light();
   },
 
   // Cents above Sa for a reading, with Sa placed in the singer's own octave.
@@ -367,6 +425,7 @@ $('recClearAB').onclick = () => Rec.clearAB();
 $('recSave').onclick = () => Rec.save();
 $('recSaDown').onclick = () => Rec.setSa(Rec.sa - 1);
 $('recSaUp').onclick = () => Rec.setSa(Rec.sa + 1);
+document.querySelectorAll('[data-recview]').forEach(b => { b.onclick = () => { S.recKeys = b.dataset.recview; save(); Rec.buildKeys(); }; });
 document.querySelectorAll('[data-speed]').forEach(b => { b.onclick = () => Rec.speed(Number(b.dataset.speed)); });
 document.querySelectorAll('[data-track]').forEach(b => { b.onclick = () => Rec.setTrack(b.dataset.track); });
 document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => { Rec.span = clamp(Rec.span * (Number(b.dataset.zoom) > 0 ? 1.5 : 1 / 1.5), 3, 40); }; });

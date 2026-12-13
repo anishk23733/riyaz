@@ -1101,3 +1101,16 @@ button:focus:not(:focus-visible) { outline: none; }
 .kb-bubble { position: fixed; z-index: 30; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; padding: 6px 14px; border-radius: 12px; border: 1px solid var(--accent); background: var(--sa-bg); font-size: 16px; white-space: nowrap; pointer-events: none; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); }
 .kb-bubble b { color: var(--accent); }
 .kb-bubble span { font-size: 12px; color: var(--muted); }
+/* the pads / keys under a recording's timeline */
+.rec-keys { flex: none; height: 76px; display: flex; gap: 3px; align-items: stretch; }
+.rk { flex: 2 1 0; min-width: 0; padding: 0 0 6px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 2px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); font-size: 17px; font-weight: 700; white-space: nowrap; touch-action: none; user-select: none; -webkit-user-select: none; }
+.rk.sa { background: var(--sa-bg); border-color: var(--accent); }
+.rk.out { flex-grow: 1; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--surface); }
+.rec-keys.piano { gap: 2px; align-items: flex-start; }
+.rec-keys.piano .rk { flex-grow: 1; height: 100%; border-radius: 0 0 6px 6px; background: #eceae4; color: #121214; font-size: 11px; }
+.rec-keys.piano .rk.black { height: 68%; background: #26262b; color: var(--text); }
+.rec-keys.piano .rk small { font-size: 13px; font-weight: 800; }
+.rec-keys.piano .rk.out { opacity: .55; }
+.rec-keys.piano .rk.sa { box-shadow: inset 0 -5px 0 var(--accent); }
+.rec-keys .rk.cur, .rec-keys .rk.down { background: #4fd66b; border-color: #4fd66b; color: #07230d; opacity: 1; }
+.rec-over { height: 22px; }
