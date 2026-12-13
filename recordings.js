@@ -148,7 +148,7 @@ const Rec = {
     this.ui();
   },
   source(at, playing) {
-    this.audio.src = `library/${this.item.id}/${this.track}.mp3`;
+    this.audio.src = `library/${this.item.id}/${this.track}.m4a`;
     this.audio.addEventListener('loadedmetadata', () => {
       this.audio.currentTime = at;
       if (playing) this.play();

@@ -9,13 +9,13 @@
 
   uv run tools/library/add.py <url or audio file> --artist "..." --raga "..." [--title "..."]
 
-Writes library/<artist>/<raga>/{audio.mp3, voice.mp3, pitch.json} and lists it in
+Writes library/<artist>/<raga>/{audio.m4a, voice.m4a, pitch.json} and lists it in
 library/index.json. The voice is separated from the accompaniment (demucs) before its pitch is
 tracked (RMVPE), so tabla and harmonium don't get written down as notes. It is still an
 estimate: the player lets you listen against it. The RMVPE model (362 MB) is fetched on first
 use into ~/.cache/riyaz.
 """
-import argparse, hashlib, json, re, subprocess, sys, tempfile, unicodedata, urllib.request
+import argparse, hashlib, json, re, shutil, subprocess, sys, tempfile, unicodedata, urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -138,8 +138,15 @@ def steady(cents, mask, frames=5, step=250):
     return out
 
 
-def mp3(src, dst, rate):
-    run('ffmpeg', '-v', 'error', '-y', '-i', src, '-ac', '1', '-b:a', rate, '-map_metadata', '-1', dst)
+def compress(src, dst):
+    """A small copy to stream: mono HE-AAC at 32 kbps, about 12 MB for 48 minutes."""
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = Path(tmp) / 'mono.wav'
+        run('ffmpeg', '-v', 'error', '-y', '-i', src, '-ac', '1', '-ar', '48000', wav)
+        if shutil.which('afconvert'):  # macOS has an HE-AAC encoder, ffmpeg usually doesn't
+            run('afconvert', '-f', 'm4af', '-d', 'aach', '-b', '32000', wav, dst)
+        else:  # plain AAC needs more bits to sound as good
+            run('ffmpeg', '-v', 'error', '-y', '-i', wav, '-c:a', 'aac', '-b:a', '48k', '-movflags', '+faststart', dst)
 
 
 def write_pitch(out, cents, maybe):
@@ -157,8 +164,8 @@ def main():
     args = ap.parse_args()
     if args.retrack:
         out = Path(args.retrack)
-        voice = out / 'voice.mp3'
-        cents, maybe, _ = track(decode(voice if voice.exists() else out / 'audio.mp3'))
+        voice = out / 'voice.m4a'
+        cents, maybe, _ = track(decode(voice if voice.exists() else out / 'audio.m4a'))
         write_pitch(out, cents, maybe)
         return
     if not (args.source and args.artist and args.raga):
@@ -176,9 +183,9 @@ def main():
         while out.exists():
             out, n = base.with_name(f'{base.name}-{n}'), n + 1
         out.mkdir(parents=True)
-        mp3(audio, out / 'audio.mp3', '96k')
+        compress(audio, out / 'audio.m4a')
         if not args.no_separate:
-            mp3(voice, out / 'voice.mp3', '64k')
+            compress(voice, out / 'voice.m4a')
         write_pitch(out, cents, maybe)
 
     index = LIB / 'index.json'

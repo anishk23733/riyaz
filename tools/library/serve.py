@@ -10,6 +10,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    # Python guesses a type browsers don't play for .m4a
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.m4a': 'audio/mp4'}
+
     def send_head(self):
         self.left = None
         m = re.match(r'bytes=(\d*)-(\d*)$', self.headers.get('Range', ''))
