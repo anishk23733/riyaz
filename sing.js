@@ -1,5 +1,5 @@
 'use strict';
-/* global $, S, save, ctx, audio, unlock, saMidi, mtof, info, currentRaga, LETTERS, SWARA_NAME, KIND, NOTE_NAMES, swaraText, clamp, Pitch, stage, layout */
+/* global $, S, save, ctx, audio, unlock, setAudioSession, saMidi, mtof, info, currentRaga, LETTERS, SWARA_NAME, KIND, NOTE_NAMES, swaraText, clamp, Pitch, stage, layout */
 
 // =====================================================================
 // Sing: listens through the microphone and draws your voice's pitch as a line over the
@@ -90,7 +90,7 @@ const Sing = {
   },
 
   // iPhone: recording needs the play-and-record audio session (iOS 17+ lets us choose it).
-  setSession(type) { try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {} },
+  setSession(type) { setAudioSession(type); },
 
   // The session's clock: the audio clock, carried on smoothly if the audio engine is rebuilt.
   now() { const c = this.ctxRef || ctx; return c ? c.currentTime + this.tOff : 0; },

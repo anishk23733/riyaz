@@ -62,7 +62,7 @@ function ragaInfo(r) {
 // =====================================================================
 // Settings (remembered)
 // =====================================================================
-const DEFAULTS = { taal: 'Teentaal', tablaVol: 0.8, bayanVol: 0.7, saPc: 1, saOct: 3, cents: 0, raga: 'Yaman', slide: 'glide', second: 'pull', first: null, extra: null, bpm: 80, balance: 60, reeds: 'normal', room: 'room' };
+const DEFAULTS = { taal: 'Teentaal', tablaVol: 0.8, bayanVol: 0.7, saPc: 1, saOct: 3, cents: 0, raga: 'Yaman', slide: 'glide', second: 'pull', first: null, extra: null, bpm: 80, balance: 60, reeds: 'normal', room: 'room', mix: 'mix' };
 const S = Object.assign({}, DEFAULTS, (() => { try { return JSON.parse(localStorage.getItem('riyaz') || '{}'); } catch { return {}; } })());
 if (!ALL_RAGAS.has(S.raga)) S.raga = DEFAULTS.raga;
 if (S.first === 'auto') S.first = null;
@@ -95,10 +95,19 @@ const mtof = m => 440 * Math.pow(2, (m - 69) / 12 + S.cents / 1200);
 // =====================================================================
 let ctx = null, master, notesBus, tanpuraBus, tablaBus, reedWave, reedBus, noiseBuf, roomOut;
 
+// iPhone's audio session (iOS 17+ lets a page choose it). 'ambient' plays alongside other
+// apps' music (Spotify keeps going) but obeys the silent switch; 'playback' sounds with the
+// silent switch on but stops everything else. Recording always takes the session over.
+function setAudioSession(type) {
+  if (type === 'playback' && S.mix !== 'solo') type = 'ambient';
+  try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {}
+}
+const micOn = () => (typeof Sing !== 'undefined' && Sing.listening) || (typeof Mic !== 'undefined' && Mic.on);
+
 function audio() {
   if (ctx && ctx.state !== 'closed') return ctx;
-  // play with silent switch on (iOS 17+); while singing, the session must also record
-  try { if (navigator.audioSession) navigator.audioSession.type = typeof Sing !== 'undefined' && Sing.listening ? 'play-and-record' : 'playback'; } catch {}
+  // while singing, the session must also record
+  setAudioSession(typeof Sing !== 'undefined' && Sing.listening ? 'play-and-record' : 'playback');
   // Ask for the lowest output latency the device allows (matters for fast taans).
   ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 0 });
   // Zero-latency soft clip as the safety limiter (a compressor adds ~6 ms of lookahead delay).
@@ -1883,6 +1892,7 @@ document.querySelectorAll('[data-slide]').forEach(b => { b.onclick = () => { S.s
 document.querySelectorAll('[data-second]').forEach(b => { b.onclick = () => { S.second = b.dataset.second; save(); renderSettings(); }; });
 document.querySelectorAll('[data-reeds]').forEach(b => { b.onclick = () => { S.reeds = b.dataset.reeds; save(); renderSettings(); previewHarmonium(); }; });
 document.querySelectorAll('[data-room]').forEach(b => { b.onclick = () => { S.room = b.dataset.room; save(); renderSettings(); applyRoom(); }; });
+document.querySelectorAll('[data-mix]').forEach(b => { b.onclick = () => { S.mix = b.dataset.mix; save(); renderSettings(); if (!micOn()) setAudioSession('playback'); }; });
 // A short Sa when the reeds change, so the difference can be heard straight away.
 function previewHarmonium() {
   unlock();
@@ -1978,6 +1988,7 @@ function renderSettings() {
   document.querySelectorAll('[data-second]').forEach(b => b.classList.toggle('sel', b.dataset.second === S.second));
   document.querySelectorAll('[data-reeds]').forEach(b => b.classList.toggle('sel', b.dataset.reeds === S.reeds));
   document.querySelectorAll('[data-room]').forEach(b => b.classList.toggle('sel', b.dataset.room === S.room));
+  document.querySelectorAll('[data-mix]').forEach(b => b.classList.toggle('sel', b.dataset.mix === S.mix));
   renderStringChips();
   $('bpmVal').textContent = S.bpm;
   $('balance').value = S.balance;
