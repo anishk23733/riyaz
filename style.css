@@ -1037,6 +1037,9 @@ button:focus:not(:focus-visible) { outline: none; }
 .kb-cards[hidden] { display: none; }
 .kb-card { display: flex; flex-direction: column; justify-content: flex-start; gap: 3px; min-width: 0; text-align: left; padding: 7px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
 .kb-card.on { border-color: var(--accent); background: var(--sa-bg); }
+.kb-hear { display: flex; flex-direction: column; gap: 3px; min-width: 0; text-align: left; padding: 0; border: none; background: none; }
+.kb-use { margin-top: auto; align-self: flex-start; height: 24px; padding: 0 10px; font-size: 12px; }
+.kb-use:disabled { opacity: .6; border-color: transparent; background: none; color: var(--accent); padding: 0; }
 .kb-card-top { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: 14px; }
 .kb-card-top em { flex: none; font-style: normal; font-size: 12px; color: var(--accent); }
 .kb-line { font-size: 12px; line-height: 1.5; }
