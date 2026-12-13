@@ -24,7 +24,7 @@ const Sing = {
   stream: null, src: null, an: null, sink: null, ctxRef: null, data: null, winSec: 0.043, tOff: 0, vOff: 0, lastVoiced: null,
   pts: [], notes: [], ref: null, phrases: [], notesVer: 0, shownVer: -1, beats: [], raw: [], hold: null, lastHold: null,
   floor: 0.003, level: 0, center: 600, target: 600, lastT: -1, lastFrame: 0, lastAnalysis: 0,
-  heard: false, raf: 0, w: 0, h: 0, msgText: '',
+  heard: false, raf: 0, deafUntil: 0, w: 0, h: 0, msgText: '',
   view: null, // null = live; { t, center } while looking back
   geo: null,  // last drawn layout (for dragging)
 
@@ -44,6 +44,7 @@ const Sing = {
   close() {
     this.on = false;
     if (typeof Finder !== 'undefined') Finder.close();
+    if (typeof Keys !== 'undefined') Keys.stop();
     this.mute();
     cancelAnimationFrame(this.raf);
     this.ui();
@@ -136,6 +137,7 @@ const Sing = {
     this.view = null;
     this.heard = false;
     this.lastVoiced = null;
+    if (typeof Keys !== 'undefined') Keys.reset();
   },
 
   // Tabla tells us when each matra sounds, to mark the beats under the trace.
@@ -154,7 +156,10 @@ const Sing = {
       const now = performance.now();
       if (now - this.lastAnalysis >= 14) { this.lastAnalysis = now; this.analyse(); }
     }
-    this.draw();
+    if (typeof Keys !== 'undefined' && Keys.shown()) {
+      Keys.frame();
+      this.readout(null); // the level meter and messages in the bottom bar
+    } else this.draw();
     this.renderNotes();
   },
 
@@ -164,6 +169,8 @@ const Sing = {
     const t = this.now() - this.winSec / 2; // the middle of the window just heard
     if (t <= this.lastT) return; // the audio clock hasn't moved
     this.lastT = t;
+    // the app is playing a raga for you: don't write its notes down as yours
+    if (performance.now() < this.deafUntil) { this.raw = []; this.silence(t - this.vOff); return; }
     this.an.getFloatTimeDomainData(this.data);
     const p = Pitch.detect(this.data, c.sampleRate);
 
@@ -280,6 +287,7 @@ const Sing = {
     stage.hidden = this.on;
     document.querySelector('.navbar').classList.toggle('sing', this.on);
     $('singLive').hidden = !this.view;
+    if (typeof Keys !== 'undefined') Keys.ui();
     if (!this.on && info) layout();
   },
 

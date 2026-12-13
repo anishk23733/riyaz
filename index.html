@@ -90,13 +90,37 @@
     <!-- Sing: your voice's pitch over the raga's swaras -->
     <section id="singView" aria-label="Your pitch" hidden>
       <div class="sing-notes">
+        <div id="singViewSeg" class="seg small-seg sn-axis" role="group" aria-label="Sing view">
+          <button data-view="graph">Graph</button><button data-view="keys">Keys</button>
+        </div>
+        <span id="kbStatus" class="kb-status">Listening</span>
         <div id="singNotes" class="sn-list" aria-label="Notes you sang"></div>
         <div id="singAxis" class="seg small-seg sn-axis" role="group" aria-label="Graph labels">
           <button data-axis="swaras" aria-label="Label the graph in sargam">Sa Re</button><button data-axis="notes" aria-label="Label the graph with note names">C D</button>
         </div>
-        <button id="singFind" class="sn-btn find">Which raga?</button>
+        <!-- "Which raga?" is now Keys → Raga options; the panel and its code are kept -->
+        <button id="singFind" class="sn-btn find" style="display:none">Which raga?</button>
+        <button id="kbPause" class="sn-btn kb-only">Pause</button>
         <button id="singLive" class="sn-btn live" hidden>Live</button>
         <button id="singClear" class="sn-btn" hidden>Clear</button>
+        <button id="kbRagas" class="sn-btn find kb-only">Raga options</button>
+      </div>
+      <div id="keysStage" class="keys-stage">
+        <div id="kbScroll" class="kb-scroll">
+          <div class="kb-board">
+            <div id="kbBars" class="kb-grid kb-bars" aria-label="How long you sang each note"></div>
+            <div id="kbKeys" class="kb-grid kb-keys"></div>
+            <div id="kbStrip" class="kb-grid kb-strip" aria-label="Sargam: drag sideways to move Sa"></div>
+          </div>
+        </div>
+        <div class="kb-controls">
+          <button id="kbDown" class="sn-btn" aria-label="Move Sa down a semitone">‹</button>
+          <button id="kbUp" class="sn-btn" aria-label="Move Sa up a semitone">›</button>
+          <button id="kbGuess" class="sn-btn">Guess Sa</button>
+          <span class="kb-read">Sa = <b id="kbSa"></b> · <span id="kbScale"></span></span>
+          <button id="kbSet" class="sn-btn" hidden>Set as Sa</button>
+        </div>
+        <div id="kbCards" class="kb-cards" hidden></div>
       </div>
       <div id="singStage" class="sing-stage">
         <canvas id="singCanvas"></canvas>
@@ -347,6 +371,7 @@
   <script src="pitch.js"></script>
   <script src="sing.js"></script>
   <script src="ragafind.js"></script>
+  <script src="keys.js"></script>
   <script src="phrases.js"></script>
   <script src="library.js"></script>
   <script src="exercises.js"></script>
