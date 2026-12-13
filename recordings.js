@@ -43,7 +43,11 @@ const Rec = {
   leave() {
     if (!this.item) return;
     this.audio.pause();
-    this.remember({ at: this.audio.currentTime });
+    clearTimeout(this.settle);
+    this.turn = (this.turn || 0) + 1;
+    this.remember({ at: this.audio.readyState ? this.audio.currentTime : this.resume ? this.resume.at : 0 });
+    this.resume = null;
+    this.busy(false);
     cancelAnimationFrame(this.raf);
     this.item = null;
   },
@@ -128,6 +132,7 @@ const Rec = {
   },
 
   toggle() {
+    if (this.preparing) return;
     if (!this.audio.paused) { this.audio.pause(); return; }
     if (this.loop && this.a != null && this.b != null && (this.now < this.a || this.now >= this.b)) this.audio.currentTime = this.a;
     this.audio.play().catch(() => { $('recSub').textContent = "Couldn't play the audio."; });
@@ -151,20 +156,33 @@ const Rec = {
     const url = `library/${this.item.id}/${this.track}.mp3` + (this.shift ? `?shift=${this.shift}` : '');
     const turn = this.turn = (this.turn || 0) + 1;
     this.audio.pause();
+    this.busy(!!this.shift);
     if (this.shift) {
-      $('recSub').textContent = 'Changing the pitch…';
       let ok = false;
       try { ok = (await fetch(url, { method: 'HEAD' })).ok; } catch {}
       if (turn !== this.turn || !this.item) return; // you've moved on
-      if (!ok) { this.shift = 0; this.ui(); this.buildKeys(); this.source(at, playing); return; }
-      $('recSub').textContent = this.item.title;
-    } else $('recSub').textContent = this.item.title;
+      this.busy(false);
+      if (!ok) {
+        this.shift = 0;
+        this.ui();
+        this.buildKeys();
+        this.source(at, playing);
+        $('recSub').textContent = "Couldn't change the pitch.";
+        return;
+      }
+    }
+    $('recSub').textContent = this.item.title;
     this.audio.src = url;
     this.audio.addEventListener('loadedmetadata', () => {
       if (turn !== this.turn) return;
       this.audio.currentTime = at;
       if (playing) this.audio.play().catch(() => {});
     }, { once: true });
+  },
+  // While a shifted copy is being made the Play button says so.
+  busy(on) {
+    this.preparing = on;
+    $('recPlay').disabled = on;
   },
   setShift(n) {
     n = clamp(n, -7, 7);
@@ -176,7 +194,12 @@ const Rec = {
     this.remember({ shift: n });
     this.ui();
     this.buildKeys();
-    this.source(this.resume.at, this.resume.playing);
+    // wait until you've stopped clicking, so only the pitch you settle on is made
+    this.audio.pause();
+    this.turn = (this.turn || 0) + 1;
+    this.busy(true);
+    clearTimeout(this.settle);
+    this.settle = setTimeout(() => { if (this.item) this.source(this.resume.at, this.resume.playing); }, 500);
   },
 
   setA() {
@@ -310,7 +333,7 @@ const Rec = {
     const a = this.audio;
     // loop the phrase
     if (this.loop && !a.paused && this.a != null && this.b != null && this.now >= this.b) { a.currentTime = this.a; this.loops++; }
-    const label = a.paused ? 'Play' : 'Pause';
+    const label = this.preparing ? 'Preparing…' : a.paused ? 'Play' : 'Pause';
     if ($('recPlay').textContent !== label) $('recPlay').textContent = label;
     const info = `${this.time(this.now)} / ${this.time(this.length)}` + (this.loops ? ` · loop ${this.loops + 1}` : '');
     if ($('recInfo').textContent !== info) $('recInfo').textContent = info;
