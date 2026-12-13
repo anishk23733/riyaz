@@ -155,6 +155,7 @@ const Keys = {
       c.key.style.background = a ? `rgb(${[42, 42, 48].map((x, i) => Math.round(x + ([236, 234, 228][i] - x) * a)).join(',')})` : '';
       c.key.classList.toggle('light', a > 0.5);
       c.bar.classList.toggle('weak', !strong[off]);
+      c.key.classList.toggle('is-sa', off === 0);
       c.sw.textContent = LETTERS[off];
       c.sw.classList.toggle('sa', off === 0);
       c.sw.classList.toggle('sung', off !== 0 && s >= 0.3 && strong[off]);
@@ -361,6 +362,26 @@ const Keys = {
     this.sa = mod12(pc);
     this.dataKey = '';
     this.last = 0;
+    if (this.an) this.draw(); // at once, so the row keeps up with your finger
+  },
+
+  // A label by your finger while you move Sa: where Sa is now, and how far you've taken it.
+  bubble(x, from) {
+    const el = $('kbBubble'), r = $('kbStrip').getBoundingClientRect(), box = $('kbScroll').getBoundingClientRect();
+    const d = mod12(this.sa - from + 6) - 6;
+    el.innerHTML = `<div>Sa = <b>${NOTE_NAMES[this.sa]}</b></div><span>${d ? `${d > 0 ? '▶' : '◀'} ${Math.abs(d)} key${Math.abs(d) > 1 ? 's' : ''} ${d > 0 ? 'higher' : 'lower'}` : '◀ drag ▶'}</span>`;
+    el.hidden = false;
+    el.style.left = clamp(x, box.left + 70, box.right - 70) + 'px';
+    el.style.top = r.top - 8 + 'px';
+  },
+  // ‹ › : the same label for a moment, over the middle of the row.
+  nudge(dir) {
+    const from = this.sa;
+    this.slide(this.sa + dir);
+    const box = $('kbScroll').getBoundingClientRect();
+    this.bubble(box.left + box.width / 2, from);
+    clearTimeout(this.hide);
+    this.hide = setTimeout(() => { $('kbBubble').hidden = true; }, 900);
   },
 
   // Sa unknown: the Sa where the best raga (among those your marks allow) and your resting
@@ -383,8 +404,8 @@ const Keys = {
 document.querySelectorAll('#singViewSeg [data-view]').forEach(b => { b.onclick = () => Keys.setView(b.dataset.view); });
 $('kbPause').onclick = () => { if (Sing.listening) { Sing.mute(); Sing.message('Paused'); } else Sing.listen(); };
 $('kbRagas').onclick = () => { Keys.open = !Keys.open; if (!Keys.open) Keys.stop(); Keys.cardsKey = ''; Keys.dataKey = ''; Keys.last = 0; };
-$('kbDown').onclick = () => Keys.slide(Keys.sa - 1);
-$('kbUp').onclick = () => Keys.slide(Keys.sa + 1);
+$('kbDown').onclick = () => Keys.nudge(-1);
+$('kbUp').onclick = () => Keys.nudge(1);
 $('kbGuess').onclick = () => Keys.guess();
 $('kbThaat').onclick = () => { if (Keys.thaat) Keys.use(Keys.thaat); };
 $('kbSet').onclick = () => { S.saPc = Keys.sa; changedTuning(); Keys.dataKey = ''; };
@@ -396,6 +417,12 @@ for (const type of ['wheel', 'touchstart', 'pointerdown']) $('kbScroll').addEven
 (() => {
   const strip = $('kbStrip');
   let drag = null;
+  const end = () => {
+    drag = null;
+    strip.style.transform = '';
+    $('keysStage').classList.remove('dragging');
+    $('kbBubble').hidden = true;
+  };
   strip.addEventListener('pointerdown', e => {
     if (!Keys.count) return;
     strip.setPointerCapture(e.pointerId);
@@ -404,15 +431,23 @@ for (const type of ['wheel', 'touchstart', 'pointerdown']) $('kbScroll').addEven
   });
   strip.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
-    if (Math.abs(e.clientX - drag.x) > 8) drag.moved = true;
-    if (drag.moved) Keys.slide(drag.sa + Math.round((e.clientX - drag.x) / drag.w));
+    const dx = e.clientX - drag.x;
+    if (!drag.moved && Math.abs(dx) <= 8) return;
+    drag.moved = true;
+    clearTimeout(Keys.hide);
+    $('keysStage').classList.add('dragging');
+    const steps = Math.round(dx / drag.w);
+    Keys.slide(drag.sa + steps);
+    // the row follows your finger between keys, and clicks into the next one halfway
+    strip.style.transform = `translateX(${dx - steps * drag.w}px)`;
+    Keys.bubble(e.clientX, drag.sa);
   });
   strip.addEventListener('pointerup', e => {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved) Keys.tap(mod12(Keys.lo + drag.i));
-    drag = null;
+    end();
   });
-  strip.addEventListener('pointercancel', () => { drag = null; });
+  strip.addEventListener('pointercancel', end);
 })();
 $('kbKeys').addEventListener('click', e => {
   const key = e.target.closest('.kb-key');
