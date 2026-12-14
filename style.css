@@ -1075,17 +1075,12 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec-over { flex: none; width: 100%; height: 26px; border-radius: 8px; background: var(--surface); touch-action: none; }
 .rec-stage { position: relative; flex: 1; min-height: 0; }
 .rec-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-.rec-controls, .rec-phrases { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
-.rec-controls .sn-btn, .rec-phrases .sn-btn { height: 34px; border-radius: 17px; white-space: nowrap; }
-.rec-controls .sn-btn:disabled, .rec-phrases .sn-btn:disabled { opacity: .4; }
+.rec-controls { flex: none; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rec-controls .sn-btn { height: 34px; border-radius: 17px; white-space: nowrap; }
+.rec-controls .sn-btn:disabled { opacity: .4; }
 .rec-play { min-width: 72px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .sn-btn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 .rec-info { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.rec-saved { flex: 1; min-width: 0; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.rec-chip { flex: none; display: flex; align-items: center; border: 1px solid var(--line-2); border-radius: 17px; background: var(--surface); font-size: 13px; }
-.rec-chip button { background: none; border: none; height: 32px; padding: 0 10px; }
-.rec-chip button + button { color: var(--muted); padding: 0 10px 0 2px; }
-.rec-chip.sel { border-color: var(--accent); background: var(--sa-bg); }
 /* notes you've marked: surely there (ringed, ✓) or surely not (crossed out) */
 .kb-key, .kb-sw { position: relative; cursor: pointer; }
 .kb-key.mark-in, .kb-sw.mark-in { box-shadow: inset 0 0 0 3px #5ab0ff; }
@@ -1126,4 +1121,10 @@ button:focus:not(:focus-visible) { outline: none; }
 #recTop { white-space: nowrap; padding: 0 10px; border-color: var(--accent); color: var(--accent); }
 .rec-item strong { flex: none; font-size: 13px; color: var(--accent); white-space: nowrap; }
 .rec-tabs button { white-space: nowrap; }
-.rec-near { flex: none; max-width: 24%; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* one row of controls: the time gives way first, and it scrolls if it still can't fit */
+.rec-controls { overflow-x: auto; scrollbar-width: none; gap: 5px; }
+.rec-controls .sn-btn { flex: none; padding: 0 11px; }
+.rec-controls .rec-play { min-width: 64px; }
+.rec-bar { flex: none; display: flex; align-items: center; gap: 10px; }
+.rec-search { flex: 1; min-width: 0; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
+.rec-row[hidden], .rec-raga[hidden] { display: none; }

@@ -17,7 +17,7 @@ tracked (RMVPE), so tabla and harmonium don't get written down as notes. It is s
 estimate: the player lets you listen against it. The RMVPE model (362 MB) is fetched on first
 use into ~/.cache/riyaz.
 """
-import argparse, hashlib, json, re, shutil, subprocess, sys, tempfile, unicodedata, urllib.request
+import argparse, hashlib, json, re, subprocess, sys, tempfile, unicodedata, urllib.request
 from pathlib import Path
 
 import numpy as np
@@ -169,14 +169,11 @@ def steady(cents, mask, frames=5, step=250):
 
 
 def compress(src, dst):
-    """A small copy to stream: mono HE-AAC at 32 kbps, about 12 MB for 48 minutes."""
+    """A copy to stream: mono AAC at 96 kbps, about 3.5 MB for 5 minutes."""
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / 'mono.wav'
         run('ffmpeg', '-v', 'error', '-y', '-i', src, '-ac', '1', '-ar', '48000', wav)
-        if shutil.which('afconvert'):  # macOS has an HE-AAC encoder, ffmpeg usually doesn't
-            run('afconvert', '-f', 'm4af', '-d', 'aach', '-b', '32000', wav, dst)
-        else:  # plain AAC needs more bits to sound as good
-            run('ffmpeg', '-v', 'error', '-y', '-i', wav, '-c:a', 'aac', '-b:a', '48k', '-movflags', '+faststart', dst)
+        run('ffmpeg', '-v', 'error', '-y', '-i', wav, '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', dst)
 
 
 def write_pitch(out, cents, maybe):
@@ -198,8 +195,8 @@ def main():
     args = ap.parse_args()
     if args.retrack:
         out = Path(args.retrack)
-        voice = out / 'voice.m4a'
-        cents, maybe, _ = track(decode(voice if voice.exists() else out / 'audio.m4a'))
+        voice = next(iter(sorted(out.glob('voice.*'))), out / 'voice.m4a')
+        cents, maybe, _ = track(decode(voice if voice.exists() else next(out.glob('audio.*'))))
         write_pitch(out, cents, maybe)
         return
     if not (args.source and args.artist and (args.raga or (args.film and args.title))):

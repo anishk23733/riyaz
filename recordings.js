@@ -3,18 +3,18 @@
 
 // =====================================================================
 // Recordings: performances kept in library/ (added with tools/library/add.py), shown as the
-// singer's pitch over the swaras. Drag to move through it, set a start and end, loop a phrase
-// at any speed, and save the phrases you're working on.
+// singer's pitch over the swaras. Drag to move through it, set a start and end, and loop a
+// phrase at any speed.
 // =====================================================================
 const Rec = {
-  items: null, item: null, hop: 0.02, cents: [], maybe: [], an: null, notes: [], phrases: [],
+  items: null, item: null, query: '', hop: 0.02, cents: [], maybe: [], an: null, notes: [], phrases: [],
   sa: 0, shift: 0, rate: 1, sung: [], a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
   audio: $('recAudio'),
   actx: null, src: null, shifter: null, // the audio graph, once the pitch has been moved
   scale: null, share: [], top: null, // the notes in use (from Sa), and the highest one held
   keys: new Map(), lit: null, // the pads / keys under the timeline, by semitones from A4
 
-  // What's remembered for each recording: pitch shift, speed, position and saved phrases.
+  // What's remembered for each recording: pitch shift, speed, position and highest note.
   memory() {
     try { return JSON.parse(localStorage.getItem('riyaz-rec') || '{}'); } catch { return {}; }
   },
@@ -54,7 +54,6 @@ const Rec = {
     $('recList').hidden = false;
     $('recPlayer').hidden = true;
     $('recTools').hidden = true;
-    $('recSource').textContent = '';
     $('recName').textContent = 'Recordings';
     $('recSub').textContent = '';
     const el = $('recList');
@@ -65,10 +64,11 @@ const Rec = {
       return;
     }
     const tab = S.recTab === 'film' ? 'film' : 'hindustani';
-    const row = (x, i, name, about) => `<div class="rec-row"><button class="rec-item" data-i="${i}"><b>${esc(name)}</b><span>${esc(about)}</span><strong data-top="${i}"></strong><em>${this.time(x.seconds)}</em></button>${this.link(x.source)}</div>`;
+    const row = (x, i, name, about) => `<div class="rec-row" data-q="${esc([x.title, x.artist, x.film, x.raga, x.raag, x.near].filter(Boolean).join(' ').toLowerCase())}"><button class="rec-item" data-i="${i}"><b>${esc(name)}</b><span>${esc(about)}</span><strong data-top="${i}"></strong><em>${this.time(x.seconds)}</em></button>${this.link(x.source)}</div>`;
     const all = this.items.map((x, i) => [x, i]);
     const tabs = `<div class="seg small-seg rec-tabs" role="group" aria-label="Kind of music">
-      <button data-tab="hindustani"${tab === 'hindustani' ? ' class="sel"' : ''}>Hindustani</button><button data-tab="film"${tab === 'film' ? ' class="sel"' : ''}>Film songs</button></div>`;
+      <button data-tab="hindustani"${tab === 'hindustani' ? ' class="sel"' : ''}>Hindustani</button><button data-tab="film"${tab === 'film' ? ' class="sel"' : ''}>Film songs</button></div>
+      <input id="recSearch" class="rec-search" type="search" placeholder="Search" aria-label="Search recordings" autocomplete="off" value="${esc(this.query)}">`;
     let body;
     if (tab === 'film') {
       body = all.filter(([x]) => x.kind === 'film').sort((a, b) => a[0].title.localeCompare(b[0].title))
@@ -82,7 +82,9 @@ const Rec = {
         return `<details class="rec-raga" open><summary>${esc(r)} <em>${of.length}</em></summary>${of.map(([x, i]) => row(x, i, x.artist, x.title)).join('')}</details>`;
       }).join('');
     }
-    el.innerHTML = tabs + (body || '<div class="rec-empty">None yet.</div>');
+    el.innerHTML = `<div class="rec-bar">${tabs}</div>` + (body || '<div class="rec-empty">None yet.</div>') + '<div id="recNone" class="rec-empty" hidden>Nothing matches.</div>';
+    $('recSearch').oninput = e => { this.query = e.target.value; this.filter(); };
+    this.filter();
     el.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { S.recTab = b.dataset.tab; save(); this.showList(); }; });
     el.querySelectorAll('[data-i]').forEach(b => { b.onclick = () => this.load(this.items[Number(b.dataset.i)]); });
     this.listTops(el);
@@ -128,6 +130,18 @@ const Rec = {
     return top;
   },
 
+  // Show only the recordings with every word of the search in their names.
+  filter() {
+    const words = this.query.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    for (const row of $('recList').querySelectorAll('[data-q]')) {
+      row.hidden = !words.every(w => row.dataset.q.includes(w));
+      if (!row.hidden) shown++;
+    }
+    for (const group of $('recList').querySelectorAll('.rec-raga')) group.hidden = !group.querySelector('[data-q]:not([hidden])');
+    $('recNone').hidden = shown > 0 || !words.length;
+  },
+
   // Where a recording came from.
   link(url) {
     return /^https:\/\//.test(url || '') ? `<a class="sn-btn rec-src" href="${esc(url)}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>` : '';
@@ -167,8 +181,6 @@ const Rec = {
     $('recTools').hidden = false;
     $('recName').textContent = `${item.kind === 'film' ? item.title : item.raga} · ${item.artist}`;
     $('recSub').textContent = this.about();
-    $('recSource').innerHTML = this.link(item.source);
-    $('recNear').textContent = item.near || '';
     $('recTrack').hidden = !item.voice;
     this.track = 'audio';
     this.source(m.at || 0, false);
@@ -268,7 +280,7 @@ const Rec = {
     this.ui();
   },
   source(at, playing) {
-    this.audio.src = `library/${this.item.id}/${this.track}.m4a`;
+    this.audio.src = `library/${this.item.id}/${this.track}.${this.item.ext || 'm4a'}`;
     this.audio.addEventListener('loadedmetadata', () => {
       this.audio.currentTime = at;
       if (playing) this.play();
@@ -368,20 +380,6 @@ const Rec = {
     if (p) this.seek(p.start - 0.1);
   },
 
-  save() {
-    if (this.a == null || this.b == null) return;
-    const list = [...(this.mem.phrases || []), { a: this.a, b: this.b }].sort((x, y) => x.a - y.a);
-    this.remember({ phrases: list });
-    this.ui();
-  },
-  pick(p) {
-    this.a = p.a;
-    this.b = p.b;
-    this.loop = true;
-    this.fromA();
-    this.ui();
-  },
-
   time(s) {
     const m = Math.floor(s / 60);
     return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -449,7 +447,9 @@ const Rec = {
       b.hidden = !name;
       b.disabled = !!on;
       b.dataset.name = name || '';
-      b.textContent = on ? `✓ ${name}` : `Set ${name}`;
+      // with a raga button beside it, the thaat one needn't say Set too
+      b.textContent = on ? `✓ ${name}` : id === 'recThaat' && c.raga ? name : `Set ${name}`;
+      b.title = `Put your pads and tanpura on ${name}, at this Sa`;
     }
     $('recTop').hidden = !this.top;
     if (this.top) $('recTop').textContent = `Highest ${this.western(this.top.n)}`;
@@ -460,15 +460,6 @@ const Rec = {
     $('recLoop').classList.toggle('sel', this.loop);
     $('recFrom').disabled = this.a == null;
     $('recClearAB').hidden = this.a == null;
-    const saved = this.mem.phrases || [];
-    const same = p => this.a != null && Math.abs(p.a - this.a) < 0.05 && Math.abs(p.b - this.b) < 0.05;
-    $('recSave').disabled = this.a == null || this.b == null || saved.some(same);
-    $('recSaved').innerHTML = saved.map((p, i) =>
-      `<span class="rec-chip${same(p) ? ' sel' : ''}"><button data-go="${i}">${this.time(p.a)} · ${(p.b - p.a).toFixed(1)} s</button><button data-del="${i}" aria-label="Delete this phrase">✕</button></span>`).join('');
-    $('recSaved').querySelectorAll('[data-go]').forEach(b => { b.onclick = () => this.pick(saved[Number(b.dataset.go)]); });
-    $('recSaved').querySelectorAll('[data-del]').forEach(b => {
-      b.onclick = () => { this.remember({ phrases: saved.filter((_, i) => i !== Number(b.dataset.del)) }); this.ui(); };
-    });
   },
 
   frame() {
@@ -621,8 +612,6 @@ const Rec = {
     if (!this.over || this.over.width !== Math.round(oc.clientWidth * (window.devicePixelRatio || 1))) this.drawOverview();
     const o = this.fit(oc), L = this.length || 1;
     o.g.drawImage(this.over, 0, 0, o.W, o.H);
-    o.g.fillStyle = '#5ab0ff';
-    for (const p of this.mem.phrases || []) o.g.fillRect(p.a / L * o.W, o.H - 3, Math.max(2, (p.b - p.a) / L * o.W), 3);
     o.g.fillStyle = '#eceae4';
     o.g.fillRect(t / L * o.W - 1, 0, 2, o.H);
   },
@@ -640,12 +629,10 @@ $('recB').onclick = () => Rec.setB();
 $('recFrom').onclick = () => Rec.fromA();
 $('recLoop').onclick = () => { Rec.loop = !Rec.loop; Rec.ui(); };
 $('recClearAB').onclick = () => Rec.clearAB();
-$('recSave').onclick = () => Rec.save();
 $('recSaDown').onclick = () => Rec.setShift(Rec.shift - 1);
 $('recSaUp').onclick = () => Rec.setShift(Rec.shift + 1);
 document.querySelectorAll('[data-speed]').forEach(b => { b.onclick = () => Rec.speed(Number(b.dataset.speed)); });
 document.querySelectorAll('[data-track]').forEach(b => { b.onclick = () => Rec.setTrack(b.dataset.track); });
-document.querySelectorAll('[data-zoom]').forEach(b => { b.onclick = () => { Rec.span = clamp(Rec.span * (Number(b.dataset.zoom) > 0 ? 1.5 : 1 / 1.5), 3, 40); }; });
 
 // At the end of the audio a loop whose end is the very end starts again.
 Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.fromA(); });

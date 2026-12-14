@@ -392,21 +392,14 @@
         <button id="recPrev" class="sn-btn" aria-label="Previous phrase">⏮</button>
         <button id="recPlay" class="sn-btn rec-play">Play</button>
         <button id="recNext" class="sn-btn" aria-label="Next phrase">⏭</button>
-        <button id="recA" class="sn-btn">Set start</button>
-        <button id="recB" class="sn-btn">Set end</button>
-        <button id="recFrom" class="sn-btn" disabled>↺ From start</button>
+        <button id="recA" class="sn-btn" title="Set the start of a loop">Start</button>
+        <button id="recB" class="sn-btn" title="Set the end of a loop">End</button>
+        <button id="recFrom" class="sn-btn" aria-label="Play from the start mark" title="Play from the start mark" disabled>↺</button>
         <button id="recLoop" class="sn-btn">Loop</button>
-        <button id="recClearAB" class="sn-btn" hidden>✕</button>
+        <button id="recClearAB" class="sn-btn" aria-label="Clear the marks" hidden>✕</button>
         <span id="recInfo" class="rec-info"></span>
-        <div class="seg small-seg sn-axis" id="recZoom"><button data-zoom="-1" aria-label="Zoom in">+</button><button data-zoom="1" aria-label="Zoom out">−</button></div>
-      </div>
-      <div class="rec-phrases">
-        <button id="recSave" class="sn-btn" disabled>Save phrase</button>
-        <div id="recSaved" class="rec-saved"></div>
-        <span id="recNear" class="rec-near"></span>
-        <button id="recRaga" class="sn-btn" title="Put your pads and tanpura on this raga, at this Sa"></button>
-        <button id="recThaat" class="sn-btn" title="Put your pads and tanpura on this thaat, at this Sa"></button>
-        <span id="recSource"></span>
+        <button id="recRaga" class="sn-btn"></button>
+        <button id="recThaat" class="sn-btn"></button>
       </div>
       <audio id="recAudio" preload="metadata" playsinline></audio>
     </div>
