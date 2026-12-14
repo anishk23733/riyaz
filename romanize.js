@@ -9,7 +9,7 @@ const Romanize = (() => {
   const DV = { अ: 'a', आ: 'aa', इ: 'i', ई: 'ee', उ: 'u', ऊ: 'oo', ऋ: 'ri', ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au', ऑ: 'o', ऍ: 'e' };
   const DM = { 'ा': 'aa', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo', 'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e' };
   // words whose everyday spelling the rules miss
-  const WORDS = { यह: 'yeh', ये: 'ye', वह: 'woh', वो: 'wo', में: 'mein', मैं: 'main', हूँ: 'hoon', हूं: 'hoon', नहीं: 'nahin' };
+  const WORDS = { यह: 'yeh', ये: 'ye', वह: 'woh', वो: 'wo', में: 'mein', मैं: 'main', हूँ: 'hoon', हूं: 'hoon', नहीं: 'nahin', था: 'tha', थी: 'thi', ही: 'hi', भी: 'bhi', ना: 'na', का: 'ka', की: 'ki', तू: 'tu', जी: 'ji', सी: 'si', कुछ: 'kuch' };
   WORDS['ज़िंदगी'.normalize('NFC')] = 'zindagi';
 
   function hindi(word) {

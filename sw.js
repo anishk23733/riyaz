@@ -1,5 +1,5 @@
 // Bump this when you change files so phones pick up the new version.
-const CACHE = 'riyaz-v82';
+const CACHE = 'riyaz-v83';
 
 const ASSETS = [
   './',
@@ -57,8 +57,9 @@ self.addEventListener('activate', e => {
 
 // Serve from cache first (works offline); refresh the cache in the background when online.
 self.addEventListener('fetch', e => {
-  // recordings are big and need byte ranges to be scrubbed: leave them to the browser
-  if (e.request.method !== 'GET' || e.request.url.includes('/library/')) return;
+  // recordings are big and need byte ranges to be scrubbed: leave them to the browser.
+  // Local lyric files are being edited: always read them fresh.
+  if (e.request.method !== 'GET' || /\/(library|lyrics)\//.test(e.request.url)) return;
   e.respondWith(
     caches.open(CACHE).then(async cache => {
       const cached = await cache.match(e.request, { ignoreSearch: true });

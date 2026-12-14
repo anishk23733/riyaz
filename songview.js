@@ -5,6 +5,7 @@
 // A film song with the phone upright: the pitch graph, two rows of pads and the lyrics, which keep
 // pace with the song and jump to a line when tapped. The words aren't kept in the app: the library
 // names an entry on lrclib.net and a shift in seconds ("lrc"), and the phone fetches them once.
+// Run from this computer (serve.py), a song's file in lyrics/ is used instead.
 // =====================================================================
 const SongView = {
   portrait: matchMedia('(orientation: portrait)'),
@@ -71,6 +72,16 @@ const SongView = {
     return text;
   },
 
+  // The copy in lyrics/ on this computer, if there is one. Its stamps are already on the
+  // recording's own clock, so no shift applies. This also works on a phone when the app
+  // is served from this computer over the local network.
+  async local(item) {
+    try {
+      const res = await fetch(`lyrics/${item.id.split('/').pop()}.lrc`, { cache: 'no-store' });
+      return res.ok ? await res.text() : null;
+    } catch { return null; }
+  },
+
   // Fetch the words of every film song not yet on the phone, one at a time, so they're there offline.
   async stock(items) {
     let failed = 0;
@@ -83,15 +94,18 @@ const SongView = {
   },
 
   async load(item) {
-    if (!item.lrc) { this.note('No timed lyrics for this one yet.'); return; }
     this.note('Loading lyrics…');
-    let text;
-    try { text = await this.words(item.lrc.id); } catch {
-      if (this.id === item.id) this.note("Couldn't get the lyrics. They need a connection the first time.", true);
-      return;
+    let text = await this.local(item), timing = { shift: 0 };
+    if (text == null) {
+      if (!item.lrc) { this.note('No timed lyrics for this one yet.'); return; }
+      timing = item.lrc;
+      try { text = await this.words(item.lrc.id); } catch {
+        if (this.id === item.id) this.note("Couldn't get the lyrics. They need a connection the first time.", true);
+        return;
+      }
     }
     if (this.id !== item.id || Rec.item !== item) return;
-    this.lines = this.parse(text, item.lrc, item.seconds);
+    this.lines = this.parse(text, timing, item.seconds);
     if (!this.lines.length) { this.note('No timed lyrics for this one yet.'); return; }
     this.render();
   },
