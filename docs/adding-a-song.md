@@ -74,10 +74,15 @@ not the lead singer's.
 
 ## 6. Lyrics and meaning
 
-The words can be kept in `lyrics/<folder>.lrc`; its stamps are on the
-recording's own clock, and the app uses it instead when run with `serve.py`. Phones never see it,
-so put every timing fix in `lrc` too). The entry only names an [LRCLIB](https://lrclib.net) record and a
-shift, and the phone fetches the words from it (`songview.js`).
+For every new film song, add `lyrics/<folder>.lrc`, where `<folder>` is the last part of its
+library ID. Time the lines against the actual recording, then add a concise English meaning
+after each sung line, separated by one literal tab. Write the meaning in your own words.
+Use a reliable translation for the same song and version as a reference, and link it in
+`meaning`. Keep meanings on repeated lines as well. Leave instrumental markers and
+wordless syllables without an English gloss.
+
+The app uses this file on desktop and mobile and displays the meaning in smaller text under
+its lyric. The [LRCLIB](https://lrclib.net) record and shift are a fallback when the file is missing.
 
 `add.py` picks a record and reports how much of the singing its lines cover and how many start on
 it. A good match is above about 80% covered with nearly every line on the singing. Lower numbers
@@ -105,9 +110,7 @@ to the owner. These numbers come from the pitch track, so still listen.
   by `romanize.js`, so nothing needs doing. It goes by rules: fix a common misspelling in its
   `WORDS` list. Any other script is shown as it is; tell the owner.
 
-**Meaning:** set `meaning` to a translation page for this exact song and version, after checking it
-opens (searching `<title> <film> lyrics translation` usually finds one, often on lyricsraag.com).
-Without it the button opens a web search. Link only; don't copy the translation anywhere.
+**Meaning button:** `meaning` links to the reference translation. Without it the button opens a web search.
 
 ## 7. Try it
 
@@ -123,6 +126,7 @@ Then check it upright, on a phone or in the browser's device view at 390 × 844 
 can't be made that narrow). Dismiss the Install card first: it covers the controls.
 
 - The lyrics keep time, and are in Roman letters.
+- The English meaning sits beneath each sung line and matches that line, including repeats.
 - Tapping a line jumps to it; **Loop line** goes round it; **Sargam** shows swaras that make sense
   from that Sa (nonsense here often means the Sa is wrong).
 - The pads show only the notes in use, plus Sa, which is always there.
@@ -132,7 +136,7 @@ can't be made that narrow). Dismiss the Install card first: it covers the contro
 
 ```sh
 git pull --rebase --autostash           # other sessions work here too
-git add library/index.json library/film/<title>
+git add library/index.json library/film/<title> lyrics/<title>.lrc
 git commit -m "Library: <title>"
 git push
 ```
