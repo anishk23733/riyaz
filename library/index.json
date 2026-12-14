@@ -33,5 +33,18 @@
   "film": "Veer-Zaara",
   "sa": 3,
   "key": "D♯ major"
+ },
+ {
+  "id": "film/gehra-hua",
+  "artist": "Arijit Singh, Armaan Khan",
+  "raga": "",
+  "title": "Gehra Hua",
+  "seconds": 367.2,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=0KYJPoGJcMc",
+  "kind": "film",
+  "film": "Dhurandhar",
+  "sa": 2,
+  "key": "D minor"
  }
 ]
