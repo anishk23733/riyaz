@@ -88,7 +88,9 @@
   "kind": "film",
   "film": "Sultan",
   "sa": 6,
-  "key": "F♯ major"
+  "key": "F♯ major",
+  "near": "Madhumad Sarang",
+  "raag": "Madhumad Sarang"
  },
  {
   "id": "film/maskara",
@@ -113,8 +115,10 @@
   "source": "https://www.youtube.com/watch?v=jmpUP1MaQ9Q",
   "kind": "film",
   "film": "Bhaag Milkha Bhaag",
-  "sa": 0,
-  "key": "C major"
+  "sa": 5,
+  "key": "F major",
+  "near": "Khamaj",
+  "raag": "Khamaj"
  },
  {
   "id": "film/tu-jaane-na",
@@ -127,7 +131,9 @@
   "kind": "film",
   "film": "Ajab Prem Ki Ghazab Kahani",
   "sa": 7,
-  "key": "G major"
+  "key": "G major",
+  "near": "Bilawal thaat",
+  "thaat": "Bilawal"
  },
  {
   "id": "film/pee-loon",
@@ -152,8 +158,10 @@
   "source": "https://www.youtube.com/watch?v=Cb6wuzOurPc",
   "kind": "film",
   "film": "Jab We Met",
-  "sa": 10,
-  "key": "A♯ minor"
+  "sa": 6,
+  "key": "F♯ major",
+  "near": "Bilawal thaat",
+  "thaat": "Bilawal"
  },
  {
   "id": "film/bol-na-halke-halke",
