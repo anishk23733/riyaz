@@ -221,10 +221,11 @@ const Rec = {
     return new Set([...Array(12).keys()].filter(off => share[off] > total * 0.03));
   },
   // The raga to offer (the recording's own, or the closest one known), and the thaat: the raga's,
-  // or whichever of the ten holds most of what's sung.
+  // the one the recording names, or whichever of the ten holds most of what's sung.
   choices() {
     const name = this.item.raga || this.item.raag, raga = ALL_RAGAS.get(name);
     if (raga && THAATS.some(t => t.name === raga.thaat)) return { raga: name, thaat: raga.thaat + ' thaat' };
+    if (this.item.thaat) return { raga: raga ? name : null, thaat: this.item.thaat + ' thaat' };
     const fit = t => {
       const notes = new Set(t.scale.split(' ').map(x => LETTERS.indexOf(x)));
       const inside = this.share.reduce((a, v, off) => a + (notes.has(off) ? v : 0), 0);
