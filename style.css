@@ -1169,7 +1169,6 @@ body.upright #rotate { display: none; }
 .ly-scroll li.past > button { color: #8d8a83; }
 .ly-scroll li.cur > button { color: var(--text); }
 .ly-sg { display: none; margin-top: 3px; font-size: 13px; font-weight: 500; letter-spacing: .02em; color: var(--accent); }
-.ly-meaning { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; line-height: 1.35; color: var(--muted); }
 .rec.sargam .ly-sg { display: block; }
 .ly-rest, .ly-note { padding: 6px 4px; font-size: 13px; color: var(--muted); }
 .ly-note .sn-btn { height: 30px; padding: 0 12px; border-radius: 15px; }

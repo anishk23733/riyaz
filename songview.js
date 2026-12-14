@@ -10,7 +10,6 @@
 const SongView = {
   portrait: matchMedia('(orientation: portrait)'),
   lines: [], id: null, cur: -2, free: false, placed: false, line: null, // the line being looped
-  meanings: {},
 
   // Upright layout is for film songs (and the list they're picked from); the rest needs landscape.
   get on() { return this.portrait.matches && !$('recView').hidden && !!Rec.item && Rec.item.kind === 'film'; },
@@ -24,7 +23,6 @@ const SongView = {
   open(item) {
     this.id = item.id;
     this.lines = [];
-    this.meanings = {};
     this.cur = -2;
     this.free = this.placed = false;
     this.line = null;
@@ -82,27 +80,6 @@ const SongView = {
       const res = await fetch(`lyrics/${item.id.split('/').pop()}.lrc`, { cache: 'no-store' });
       return res.ok ? await res.text() : null;
     } catch { return null; }
-  },
-
-  async meaning(text) {
-    const key = text.trim();
-    if (this.meanings[key]) return this.meanings[key];
-    const cacheKey = 'riyaz-meanings';
-    let cache = {};
-    try { cache = JSON.parse(localStorage.getItem(cacheKey) || '{}'); } catch {}
-    if (cache[key]) { this.meanings[key] = cache[key]; return cache[key]; }
-    try {
-      const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=en&dt=t&q=${encodeURIComponent(key)}`;
-      const res = await fetch(url);
-      if (!res.ok) return '';
-      const data = await res.json();
-      const translated = (data[0] || []).map(part => part[0]).join('').trim();
-      if (translated) {
-        this.meanings[key] = translated;
-        try { localStorage.setItem(cacheKey, JSON.stringify({ ...cache, [key]: translated })); } catch {}
-      }
-      return translated;
-    } catch { return ''; }
   },
 
   // Fetch the words of every film song not yet on the phone, one at a time, so they're there offline.
@@ -181,18 +158,11 @@ const SongView = {
         list.append(rest);
       }
       end = l.end;
-      const li = document.createElement('li'), b = document.createElement('button'), sg = document.createElement('span'), meaning = document.createElement('span');
+      const li = document.createElement('li'), b = document.createElement('button'), sg = document.createElement('span');
       b.textContent = l.text;
       sg.className = 'ly-sg';
       sg.textContent = this.sargam(l);
       b.append(sg);
-      meaning.className = 'ly-meaning';
-      meaning.textContent = 'Translating…';
-      const songId = this.id;
-      this.meaning(l.text).then(text => {
-        if (this.id === songId && li.isConnected) meaning.textContent = text || 'Meaning unavailable';
-      });
-      b.append(meaning);
       b.onclick = () => this.jump(i);
       li.dataset.i = i;
       li.append(b);
