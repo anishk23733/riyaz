@@ -249,5 +249,25 @@
    "shift": 0.0
   },
   "meaning": "https://lyricsraag.com/kabira-encore-yeh-jawaani-hai-deewani-translation/"
+ },
+ {
+  "id": "film/dagabaaz-re",
+  "artist": "Rahat Fateh Ali Khan, Shreya Ghoshal",
+  "raga": "",
+  "title": "Dagabaaz Re",
+  "seconds": 287.2,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=RpKtbMPPfbw",
+  "kind": "film",
+  "film": "Dabangg 2",
+  "sa": 7,
+  "key": "G major",
+  "lrc": {
+   "id": 36016227,
+   "shift": 0.2
+  },
+  "near": "Bilawal thaat",
+  "thaat": "Bilawal",
+  "meaning": "https://lyricsraag.com/dagabaaz-re-lyrics-translation-dabangg-2-rahat-fateh-ali-khan-shreya-ghoshal/"
  }
 ]
