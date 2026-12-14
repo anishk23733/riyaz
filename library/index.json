@@ -116,7 +116,13 @@
   "raag": "Madhmad Sarang",
   "lrc": {
    "id": 26524500,
-   "shift": 0.3
+   "shift": 0.3,
+   "shifts": [
+    [
+     190,
+     4.8
+    ]
+   ]
   }
  },
  {
@@ -172,8 +178,8 @@
   "near": "Bilawal thaat",
   "thaat": "Bilawal",
   "lrc": {
-   "id": 5871776,
-   "shift": 1.5
+   "id": 38709086,
+   "shift": 0.1
   },
   "meaning": "https://lyricsraag.com/tu-jaane-na-song-meaning-english-translation/"
  },
@@ -190,8 +196,8 @@
   "sa": 8,
   "key": "G♯ major",
   "lrc": {
-   "id": 36061963,
-   "shift": 0.0
+   "id": 29440561,
+   "shift": 0.4
   },
   "meaning": "https://lyricsraag.com/pee-loon-once-upon-a-time-in-mumbai-translation/"
  },
@@ -263,8 +269,8 @@
   "sa": 7,
   "key": "G major",
   "lrc": {
-   "id": 36016227,
-   "shift": 0.2
+   "id": 39050055,
+   "shift": 0.1
   },
   "near": "Bilawal thaat",
   "thaat": "Bilawal",

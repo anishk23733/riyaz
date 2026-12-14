@@ -91,15 +91,18 @@ const SongView = {
       return;
     }
     if (this.id !== item.id || Rec.item !== item) return;
-    this.lines = this.parse(text, item.lrc.shift, item.seconds);
+    this.lines = this.parse(text, item.lrc, item.seconds);
     if (!this.lines.length) { this.note('No timed lyrics for this one yet.'); return; }
     this.render();
   },
 
   // [{ t, end, text }] on the recording's own clock. A stamp with no words ends the line before it.
-  parse(lrc, shift, length) {
+  // Lines move by `shift` seconds. Where the words were timed to another edit of the song, `shifts`
+  // changes that part way: [[from, shift], …], `from` on the record's own clock, in order.
+  parse(lrc, { shift, shifts = [] }, length) {
+    const moved = t => t + shifts.reduce((s, [from, by]) => (t >= from ? by : s), shift);
     const stamps = [...lrc.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\](.*)/g)]
-      .map(m => ({ t: Number(m[1]) * 60 + Number(m[2]) + shift, text: Romanize(m[3].trim()) }))
+      .map(m => ({ t: moved(Number(m[1]) * 60 + Number(m[2])), text: Romanize(m[3].trim()) }))
       .sort((a, b) => a.t - b.t);
     const out = [];
     stamps.forEach((x, i) => {

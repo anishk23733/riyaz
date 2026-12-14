@@ -62,7 +62,7 @@ Fields for a film song in `library/index.json`:
 | `thaat` | A thaat from `THAATS` in `ragas.js`, without the word "thaat". Only needed with no `raag`; if neither is set the app picks the closest thaat from the notes. |
 | `near` | The label in the list: the raga, or "Bilawal thaat". Only what a source or the owner said; note a weak source, e.g. "(one lyrics site)". |
 | `meaning` | Optional link to an English translation on another site. |
-| `lrc` | `{"id": <lrclib.net id>, "shift": <seconds>}`. See step 6. |
+| `lrc` | `{"id": <lrclib.net id>, "shift": <seconds>}`, sometimes with `shifts`. See step 6. |
 
 ## 5. Check the highest note
 
@@ -74,7 +74,7 @@ not the lead singer's.
 
 ## 6. Lyrics and meaning
 
-The words are never in this repo. The entry only names an [LRCLIB](https://lrclib.net) record and a
+The words are never in this repo (a local copy can sit in `lyrics/`, which git ignores). The entry only names an [LRCLIB](https://lrclib.net) record and a
 shift, and the phone fetches the words from it (`songview.js`).
 
 `add.py` picks a record and reports how much of the singing its lines cover and how many start on
@@ -88,6 +88,13 @@ to the owner. These numbers come from the pitch track, so still listen.
   don't use it for one song.
 - **Early or late:** change `lrc.shift` (seconds added to every line). Phones pick this up without
   downloading the words again.
+- **Right at first, then early or late from some point:** the record was timed to another edit. Add
+  `"shifts": [[from, shift], …]`: from `from` seconds (on the record's own clock) lines move by that
+  `shift` instead (Jag Ghoomeya: `[[190, 4.8]]`, after the second interlude).
+- **Check each line, not just the first few:** transcribe `voice.m4a` with word timestamps (e.g.
+  `mlx-whisper`) and compare where each line's words are heard with where the record puts them. The
+  numbers `add.py` prints can look perfect for a bad record (Dagabaaz Re: "100% covered", most
+  lines 5 s or more out).
 - **A clip** (`--start`/`--end`) is matched to its place in the full song, so the shift is large and
   negative (Maskara: about -151). If you change `--start`, find its lyrics again.
 - **Wrong or poor record:** `https://lrclib.net/api/search?q=<title>+<film>` lists others. Use one
