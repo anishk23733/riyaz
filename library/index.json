@@ -154,5 +154,18 @@
   "film": "Jab We Met",
   "sa": 10,
   "key": "A♯ minor"
+ },
+ {
+  "id": "film/bol-na-halke-halke",
+  "artist": "Rahat Fateh Ali Khan, Mahalakshmi Iyer",
+  "raga": "",
+  "title": "Bol Na Halke Halke",
+  "seconds": 303.9,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=VTjjzqJPM68",
+  "kind": "film",
+  "film": "Jhoom Barabar Jhoom",
+  "sa": 9,
+  "key": "A major"
  }
 ]
