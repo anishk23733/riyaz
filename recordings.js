@@ -94,14 +94,14 @@ const Rec = {
     for (const spot of el.querySelectorAll('[data-top]')) {
       const item = this.items[Number(spot.dataset.top)];
       const m = this.memory()[item.id] || {};
-      let top = m.top && m.top.of === `2:${item.seconds}` ? m.top.n : null;
+      let top = m.top && m.top.of === `3:${item.seconds}` ? m.top.n : null;
       if (top == null) {
         try {
           const data = await (await fetch(`library/${item.id}/pitch.json`)).json();
           const note = this.highest(data, this.analyse(data).offset);
           if (!note) continue;
           top = note.n;
-          this.remember({ top: { n: top, of: `2:${item.seconds}` } }, item.id);
+          this.remember({ top: { n: top, of: `3:${item.seconds}` } }, item.id);
         } catch { continue; }
       }
       if (!spot.isConnected) return; // the list has been redrawn
@@ -115,17 +115,26 @@ const Rec = {
     data.cents.forEach((c, i) => { if (c != null) pts.push({ t: i * data.hop, a: c }); });
     return RF.analyse(pts, 0);
   },
-  // The highest note held for a third of a second, to judge how far to bring a song down. Shorter
-  // blips don't count: the tracker sometimes leaps an octave for an instant.
+  // The highest note really sung, to judge how far to bring a song down: held for a third of a
+  // second, or touched often enough to add up to a second and a half (with vibrato and runs a high
+  // note is rarely still). Rarer blips don't count: the tracker sometimes leaps for an instant.
   highest(data, offset) {
-    let top = null, run = null, from = 0;
+    const seen = new Map();
+    let run = null, from = 0;
     for (let i = 0; i <= data.cents.length; i++) {
       const c = data.cents[i], n = c == null ? null : Math.round((c - offset) / 100);
       if (n === run) continue;
-      if (run != null && (i - from) * data.hop >= 0.3 && (!top || run > top.n)) top = { n: run, start: from * data.hop };
+      if (run != null) {
+        const s = (i - from) * data.hop, x = seen.get(run) || { long: 0, total: 0, start: 0 };
+        if (s > x.long) { x.long = s; x.start = from * data.hop; }
+        if (s >= 0.099) x.total += s;
+        seen.set(run, x);
+      }
       run = n;
       from = i;
     }
+    let top = null;
+    for (const [n, x] of seen) if ((x.long >= 0.299 || x.total >= 1.5) && (!top || n > top.n)) top = { n, start: x.start };
     return top;
   },
 
@@ -168,7 +177,7 @@ const Rec = {
     this.sa = item.sa != null ? item.sa : this.findSa(); // the singer's: fixed for the whole recording
     this.scale = this.findScale();
     this.top = this.highest(data, this.an.offset);
-    if (this.top) this.remember({ top: { n: this.top.n, of: `2:${item.seconds}` } });
+    if (this.top) this.remember({ top: { n: this.top.n, of: `3:${item.seconds}` } });
     this.shift = m.shift || 0; // semitones the playback is moved, for singing along in your range
     this.sung = this.sections();
     this.a = this.b = null;
@@ -344,9 +353,9 @@ const Rec = {
     const sa = RF.saOctave(this.an, RF.mod12(this.sa - 9));
     const ns = this.an.notes.map(x => x.n - sa).sort((a, b) => a - b);
     const at = q => (ns.length ? ns[Math.floor(q * (ns.length - 1))] : 0);
-    const lo = clamp(at(0.01), -12, -5), hi = clamp(at(0.99), 14, 24);
-    const top = this.top ? this.top.n - sa : 0;
-    for (let i = lo; i <= Math.max(hi, Math.min(top, 31)); i++) {
+    // up to the highest note sung (at least the upper Sa), so the last pad is not one nobody sings
+    const lo = clamp(at(0.01), -12, -5), hi = clamp(this.top ? this.top.n - sa : at(0.99), 12, 31);
+    for (let i = lo; i <= hi; i++) {
       const n = sa + i, off = RF.mod12(i);
       const b = document.createElement('button');
       b.className = 'rk' + (off === 0 ? ' sa' : '') + (this.scale.has(off) ? '' : ' out');
