@@ -105,7 +105,7 @@ const SongView = {
       }
     }
     if (this.id !== item.id || Rec.item !== item) return;
-    this.lines = this.parse(text, timing, item.seconds);
+    this.lines = this.parse(text, timing, item.seconds, timing !== item.lrc);
     if (!this.lines.length) { this.note('No timed lyrics for this one yet.'); return; }
     this.render();
   },
@@ -113,16 +113,23 @@ const SongView = {
   // [{ t, end, text }] on the recording's own clock. A stamp with no words ends the line before it.
   // Lines move by `shift` seconds. Where the words were timed to another edit of the song, `shifts`
   // changes that part way: [[from, shift], …], `from` on the record's own clock, in order.
-  parse(lrc, { shift, shifts = [] }, length) {
+  parse(lrc, { shift, shifts = [] }, length, hasMeanings) {
     const moved = t => t + shifts.reduce((s, [from, by]) => (t >= from ? by : s), shift);
     const stamps = [...lrc.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\](.*)/g)]
-      .map(m => ({ t: moved(Number(m[1]) * 60 + Number(m[2])), text: Romanize(m[3].trim()) }))
+      .map(m => {
+        const [lyric, meaning = ''] = hasMeanings ? m[3].split('\t') : [m[3]];
+        return {
+          t: moved(Number(m[1]) * 60 + Number(m[2])),
+          text: Romanize(lyric.trim()),
+          meaning: meaning.trim()
+        };
+      })
       .sort((a, b) => a.t - b.t);
     const out = [];
     stamps.forEach((x, i) => {
       if (!x.text || x.t < -0.5 || x.t >= length - 0.5) return;
       const next = i + 1 < stamps.length ? stamps[i + 1].t : length;
-      out.push({ t: Math.max(0, x.t), end: Math.min(next, x.t + 12, length), text: x.text });
+      out.push({ t: Math.max(0, x.t), end: Math.min(next, x.t + 12, length), text: x.text, meaning: x.meaning });
     });
     return out;
   },
@@ -160,6 +167,13 @@ const SongView = {
       end = l.end;
       const li = document.createElement('li'), b = document.createElement('button'), sg = document.createElement('span');
       b.textContent = l.text;
+      if (l.meaning) {
+        const meaning = document.createElement('span');
+        meaning.className = 'ly-meaning';
+        meaning.lang = 'en';
+        meaning.textContent = l.meaning;
+        b.append(meaning);
+      }
       sg.className = 'ly-sg';
       sg.textContent = this.sargam(l);
       b.append(sg);

@@ -1170,6 +1170,7 @@ body.upright #rotate { display: none; }
 .ly-scroll li.cur > button { color: var(--text); }
 .ly-sg { display: none; margin-top: 3px; font-size: 13px; font-weight: 500; letter-spacing: .02em; color: var(--accent); }
 .rec.sargam .ly-sg { display: block; }
+.ly-meaning { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--muted); }
 .ly-rest, .ly-note { padding: 6px 4px; font-size: 13px; color: var(--muted); }
 .ly-note .sn-btn { height: 30px; padding: 0 12px; border-radius: 15px; }
 .ly-back { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); height: 32px; padding: 0 14px; border-radius: 16px; white-space: nowrap; font-size: 13px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
