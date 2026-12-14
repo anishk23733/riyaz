@@ -59,5 +59,18 @@
   "film": "Tere Ishk Mein",
   "sa": 11,
   "key": "B minor"
+ },
+ {
+  "id": "film/maskara",
+  "artist": "A. R. Rahman",
+  "raga": "",
+  "title": "Maskara",
+  "seconds": 63.0,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=DgKHBJWYpFs",
+  "kind": "film",
+  "film": "Main Vaapas Aaunga",
+  "sa": 7,
+  "key": "G major"
  }
 ]
