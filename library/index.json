@@ -46,5 +46,18 @@
   "film": "Dhurandhar",
   "sa": 2,
   "key": "D minor"
+ },
+ {
+  "id": "film/deewaana-deewaana",
+  "artist": "A. R. Rahman",
+  "raga": "",
+  "title": "Deewaana Deewaana",
+  "seconds": 332.8,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=IGti1RTS1wc",
+  "kind": "film",
+  "film": "Tere Ishk Mein",
+  "sa": 11,
+  "key": "B minor"
  }
 ]
