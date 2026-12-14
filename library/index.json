@@ -101,5 +101,18 @@
   "film": "Main Vaapas Aaunga",
   "sa": 4,
   "key": "E minor"
+ },
+ {
+  "id": "film/o-rangrez",
+  "artist": "Shreya Ghoshal, Javed Bashir",
+  "raga": "",
+  "title": "O Rangrez",
+  "seconds": 385.0,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=jmpUP1MaQ9Q",
+  "kind": "film",
+  "film": "Bhaag Milkha Bhaag",
+  "sa": 0,
+  "key": "C major"
  }
 ]
