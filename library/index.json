@@ -20,5 +20,18 @@
   "film": "Dhurandhar: The Revenge",
   "sa": 1,
   "key": "C♯ major"
+ },
+ {
+  "id": "film/aaya-tere-dar-par",
+  "artist": "Ahmed Hussain, Mohammed Hussain",
+  "raga": "",
+  "title": "Aaya Tere Dar Par",
+  "seconds": 476.5,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=mrIhT8EISlI",
+  "kind": "film",
+  "film": "Veer-Zaara",
+  "sa": 3,
+  "key": "D♯ major"
  }
 ]
