@@ -1,6 +1,28 @@
 'use strict';
 /* global SongView, $, S, save, THAATS, buildPads, changedTuning, updateHeader, esc, clamp, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
 
+// Keeps the phone's screen on while a recording plays, as a video app does. The phone drops the
+// lock itself when the app is hidden, so it's asked for again on coming back.
+const Awake = {
+  want: false, lock: null,
+  set(want) {
+    if (want === this.want) return;
+    this.want = want;
+    if (want) { this.ask(); return; }
+    if (this.lock) this.lock.release().catch(() => {});
+    this.lock = null;
+  },
+  async ask() {
+    if (!navigator.wakeLock) return;
+    let lock;
+    try { lock = await navigator.wakeLock.request('screen'); } catch { return; } // refused: low battery, say
+    if (!this.want || this.lock) { lock.release().catch(() => {}); return; }
+    this.lock = lock;
+    lock.addEventListener('release', () => { if (this.lock === lock) this.lock = null; });
+  },
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden && Awake.want && !Awake.lock) Awake.ask(); });
+
 // =====================================================================
 // Recordings: performances kept in library/ (added with tools/library/add.py), shown as the
 // singer's pitch over the swaras. Drag to move through it, set a start and end, and loop a
@@ -46,6 +68,7 @@ const Rec = {
   leave() {
     if (!this.item) return;
     this.audio.pause();
+    Awake.set(false);
     this.remember({ at: this.audio.currentTime });
     cancelAnimationFrame(this.raf);
     this.item = null;
@@ -444,6 +467,7 @@ const Rec = {
     const a = this.audio;
     // loop the phrase
     if (this.loop && !a.paused && this.a != null && this.b != null && this.now >= this.b) { a.currentTime = this.a; this.loops++; }
+    Awake.set(!a.paused);
     const label = a.paused ? 'Play' : 'Pause';
     if ($('recPlay').textContent !== label) $('recPlay').textContent = label;
     const info = `${this.time(this.now)} / ${this.time(this.length)}` + (this.loops ? ` · loop ${this.loops + 1}` : '');
