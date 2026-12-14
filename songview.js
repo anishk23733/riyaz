@@ -1,5 +1,5 @@
 'use strict';
-/* global $, S, clamp, swaraText, LETTERS, RF, Rec */
+/* global Romanize, $, S, clamp, swaraText, LETTERS, RF, Rec */
 
 // =====================================================================
 // A film song with the phone upright: the pitch graph, two rows of pads and the lyrics, which keep
@@ -99,7 +99,7 @@ const SongView = {
   // [{ t, end, text }] on the recording's own clock. A stamp with no words ends the line before it.
   parse(lrc, shift, length) {
     const stamps = [...lrc.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\](.*)/g)]
-      .map(m => ({ t: Number(m[1]) * 60 + Number(m[2]) + shift, text: m[3].trim() }))
+      .map(m => ({ t: Number(m[1]) * 60 + Number(m[2]) + shift, text: Romanize(m[3].trim()) }))
       .sort((a, b) => a.t - b.t);
     const out = [];
     stamps.forEach((x, i) => {
