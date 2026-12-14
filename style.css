@@ -1136,7 +1136,7 @@ body.upright #rotate { display: none; }
 .rec.song .song-only:not([hidden]) { display: flex !important; }
 .rec.song #recLyBack[hidden] { display: none !important; }
 @media (orientation: portrait) {
-  .rec { padding-top: calc(env(safe-area-inset-top) + 8px); padding-bottom: calc(env(safe-area-inset-bottom) + 6px); }
+  .rec { padding-top: calc(env(safe-area-inset-top) + 8px); } /* the bottom keeps the usual, smaller margin */
   .rec-list { overflow-x: hidden; }
   .rec-list .rec-bar { flex-wrap: wrap; }
   .rec-list .rec-search { flex-basis: 100%; }
