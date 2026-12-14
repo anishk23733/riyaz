@@ -1123,3 +1123,6 @@ button:focus:not(:focus-visible) { outline: none; }
 .rk { flex-direction: column; }
 .rk small { font-size: 10px; font-weight: 500; opacity: .65; }
 .rk.out small { font-size: 8px; }
+#recTop { white-space: nowrap; padding: 0 10px; border-color: var(--accent); color: var(--accent); }
+.rec-item strong { flex: none; font-size: 13px; color: var(--accent); white-space: nowrap; }
+.rec-tabs button { white-space: nowrap; }

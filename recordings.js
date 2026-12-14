@@ -19,9 +19,9 @@ const Rec = {
     try { return JSON.parse(localStorage.getItem('riyaz-rec') || '{}'); } catch { return {}; }
   },
   get mem() { return this.memory()[this.item.id] || {}; },
-  remember(patch) {
+  remember(patch, id = this.item.id) {
     const all = this.memory();
-    all[this.item.id] = { ...all[this.item.id], ...patch };
+    all[id] = { ...all[id], ...patch };
     try { localStorage.setItem('riyaz-rec', JSON.stringify(all)); } catch {}
   },
 
@@ -65,7 +65,7 @@ const Rec = {
       return;
     }
     const tab = S.recTab === 'film' ? 'film' : 'hindustani';
-    const row = (x, i, name, about) => `<div class="rec-row"><button class="rec-item" data-i="${i}"><b>${esc(name)}</b><span>${esc(about)}</span><em>${this.time(x.seconds)}</em></button>${this.link(x.source)}</div>`;
+    const row = (x, i, name, about) => `<div class="rec-row"><button class="rec-item" data-i="${i}"><b>${esc(name)}</b><span>${esc(about)}</span><strong data-top="${i}"></strong><em>${this.time(x.seconds)}</em></button>${this.link(x.source)}</div>`;
     const all = this.items.map((x, i) => [x, i]);
     const tabs = `<div class="seg small-seg rec-tabs" role="group" aria-label="Kind of music">
       <button data-tab="hindustani"${tab === 'hindustani' ? ' class="sel"' : ''}>Hindustani</button><button data-tab="film"${tab === 'film' ? ' class="sel"' : ''}>Film songs</button></div>`;
@@ -85,6 +85,47 @@ const Rec = {
     el.innerHTML = tabs + (body || '<div class="rec-empty">None yet.</div>');
     el.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { S.recTab = b.dataset.tab; save(); this.showList(); }; });
     el.querySelectorAll('[data-i]').forEach(b => { b.onclick = () => this.load(this.items[Number(b.dataset.i)]); });
+    this.listTops(el);
+  },
+  // Each song's highest note, at the pitch you last set it to. Worked out from its notes the first
+  // time it's listed, then remembered.
+  async listTops(el) {
+    for (const spot of el.querySelectorAll('[data-top]')) {
+      const item = this.items[Number(spot.dataset.top)];
+      const m = this.memory()[item.id] || {};
+      let top = m.top && m.top.of === `2:${item.seconds}` ? m.top.n : null;
+      if (top == null) {
+        try {
+          const data = await (await fetch(`library/${item.id}/pitch.json`)).json();
+          const note = this.highest(data, this.analyse(data).offset);
+          if (!note) continue;
+          top = note.n;
+          this.remember({ top: { n: top, of: `2:${item.seconds}` } }, item.id);
+        } catch { continue; }
+      }
+      if (!spot.isConnected) return; // the list has been redrawn
+      spot.textContent = `↑ ${this.western(top, m.shift || 0)}`;
+      spot.title = 'Highest note';
+    }
+  },
+  // The finder's reading of a pitch file: held notes and phrases.
+  analyse(data) {
+    const pts = [];
+    data.cents.forEach((c, i) => { if (c != null) pts.push({ t: i * data.hop, a: c }); });
+    return RF.analyse(pts, 0);
+  },
+  // The highest note held for a third of a second, to judge how far to bring a song down. Shorter
+  // blips don't count: the tracker sometimes leaps an octave for an instant.
+  highest(data, offset) {
+    let top = null, run = null, from = 0;
+    for (let i = 0; i <= data.cents.length; i++) {
+      const c = data.cents[i], n = c == null ? null : Math.round((c - offset) / 100);
+      if (n === run) continue;
+      if (run != null && (i - from) * data.hop >= 0.3 && (!top || run > top.n)) top = { n: run, start: from * data.hop };
+      run = n;
+      from = i;
+    }
+    return top;
   },
 
   // Where a recording came from.
@@ -107,15 +148,14 @@ const Rec = {
     this.cents = data.cents; // cents above A4 every `hop` seconds, null where no voice
     this.maybe = data.maybe || []; // where there is singing but the pitch is only a guess
     // the finder's reading of it: held notes (for Sa and labels) and phrases (split at pauses)
-    const pts = [];
-    this.cents.forEach((c, i) => { if (c != null) pts.push({ t: i * this.hop, a: c }); });
-    this.an = RF.analyse(pts, 0);
+    this.an = this.analyse(data);
     this.notes = this.an.notes;
     this.phrases = this.an.phrases.filter(p => p.end - p.start >= 0.6);
     const m = this.mem;
     this.sa = item.sa != null ? item.sa : this.findSa(); // the singer's: fixed for the whole recording
     this.scale = this.findScale();
-    this.top = this.findTop();
+    this.top = this.highest(data, this.an.offset);
+    if (this.top) this.remember({ top: { n: this.top.n, of: `2:${item.seconds}` } });
     this.shift = m.shift || 0; // semitones the playback is moved, for singing along in your range
     this.sung = this.sections();
     this.a = this.b = null;
@@ -159,15 +199,9 @@ const Rec = {
     const total = this.an.dur.reduce((a, b) => a + b, 0);
     return new Set([...Array(12).keys()].filter(off => this.an.dur[RF.mod12(this.sa + off - 9)] > total * 0.015));
   },
-  // The highest note actually held, to judge how far to bring the song down.
-  findTop() {
-    let top = null;
-    for (const n of this.an.notes) if (n.end - n.start >= 0.2 && (!top || n.n > top.n)) top = n;
-    return top;
-  },
   // A note's western name and octave, as it sounds with the pitch shift.
-  western(n) {
-    const midi = 69 + n + this.shift;
+  western(n, shift = this.shift) {
+    const midi = 69 + n + shift;
     return NOTE_NAMES[RF.mod12(midi)] + (Math.floor(midi / 12) - 1);
   },
 
