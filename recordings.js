@@ -8,7 +8,7 @@
 // =====================================================================
 const Rec = {
   items: null, item: null, hop: 0.02, cents: [], maybe: [], an: null, notes: [], phrases: [],
-  sa: 0, shift: 0, sung: [], a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
+  sa: 0, shift: 0, rate: 1, sung: [], a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
   audio: $('recAudio'),
   actx: null, src: null, shifter: null, // the audio graph, once the pitch has been moved
   scale: null, share: [], top: null, // the notes in use (from Sa), and the highest one held
@@ -254,10 +254,11 @@ const Rec = {
     this.play();
   },
   speed(v) {
+    this.rate = v;
     this.audio.defaultPlaybackRate = this.audio.playbackRate = v;
-    this.audio.preservesPitch = true;
     this.remember({ speed: v });
     document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('sel', Number(b.dataset.speed) === v));
+    this.route();
   },
   // The full recording, or the separated voice alone.
   setTrack(name) {
@@ -287,39 +288,49 @@ const Rec = {
     this.buildKeys();
     this.route();
   },
-  // Send the player through the pitch shifter (pitchshift.js), which works on the sound as it
-  // plays. Until the pitch is first moved the audio element plays by itself.
+  // Slowing down and moving the pitch are both done by pitchshift.js, which works on the sound as
+  // it plays: browsers' own slow-down sounds cut up, especially on phones. The audio element just
+  // plays slower, letting the pitch drop, and the shifter lifts it back (plus your shift). At full
+  // speed and the original pitch the element plays by itself.
+  get changed() { return !!this.shift || this.rate !== 1; },
+  // how much the shifter has to raise the pitch
+  get lift() { return 2 ** (this.shift / 12) / this.rate; },
   async route() {
-    if (!this.shift && !this.actx) return;
+    if (!this.changed && !this.actx) return;
     if (!this.actx) {
-      this.actx = new (window.AudioContext || window.webkitAudioContext)();
-      this.loading = this.actx.audioWorklet.addModule('pitchshift.js').then(() => {
-        this.shifter = new AudioWorkletNode(this.actx, 'pitch-shift', { outputChannelCount: [1] });
-        this.src = this.actx.createMediaElementSource(this.audio);
-        this.src.connect(this.actx.destination);
-      });
+      try {
+        this.actx = new (window.AudioContext || window.webkitAudioContext)();
+        this.loading = this.actx.audioWorklet.addModule('pitchshift.js').then(() => {
+          this.shifter = new AudioWorkletNode(this.actx, 'pitch-shift', { outputChannelCount: [1] });
+          this.src = this.actx.createMediaElementSource(this.audio);
+        });
+      } catch (e) { this.loading = Promise.reject(e); }
     }
-    this.actx.resume();
+    if (!this.audio.paused) this.actx.resume();
     try { await this.loading; } catch {
-      this.actx = null;
+      // can't process here: the browser's own slow-down will have to do, and no pitch shift
+      this.audio.preservesPitch = this.audio.webkitPreservesPitch = true;
+      if (!this.shift) return;
       this.shift = 0;
       $('recSub').textContent = "This browser can't change the pitch.";
       this.ui();
       this.buildKeys();
       return;
     }
+    const to = this.changed ? this.shifter : this.actx.destination;
+    this.audio.preservesPitch = this.audio.webkitPreservesPitch = !this.changed;
+    if (this.changed) this.shifter.port.postMessage({ semitones: 12 * Math.log2(this.lift) });
+    if (this.wired === to) return;
+    this.wired = to;
     this.src.disconnect();
     this.shifter.disconnect();
-    if (this.shift) {
-      this.shifter.port.postMessage({ semitones: this.shift });
-      this.src.connect(this.shifter);
-      this.shifter.connect(this.actx.destination);
-    } else this.src.connect(this.actx.destination);
+    this.src.connect(to);
+    if (this.changed) this.shifter.connect(this.actx.destination);
   },
-  // How far what you hear runs behind the audio element while it's being shifted (seconds of it).
+  // How far what you hear runs behind the audio element while it's being processed (seconds of it).
   get lag() {
-    if (!this.shift || !this.shifter || this.audio.paused) return 0;
-    return (2048 + 3072 / 2 ** (this.shift / 12)) / this.actx.sampleRate * this.audio.playbackRate;
+    if (!this.changed || !this.shifter || this.audio.paused) return 0;
+    return (2048 + 3072 / this.lift) / this.actx.sampleRate * this.rate;
   },
 
   setA() {
