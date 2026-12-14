@@ -19,8 +19,7 @@
   "kind": "film",
   "film": "Dhurandhar: The Revenge",
   "sa": 1,
-  "key": "C♯ major",
-  "near": "Notes fit Khamaj thaat"
+  "key": "C♯ major"
  },
  {
   "id": "film/aaya-tere-dar-par",
@@ -34,7 +33,8 @@
   "film": "Veer-Zaara",
   "sa": 3,
   "key": "D♯ major",
-  "near": "Maru Bihag (one lyrics site)"
+  "near": "Maru Bihag (one lyrics site)",
+  "raag": "Maru Bihag"
  },
  {
   "id": "film/gehra-hua",
@@ -47,8 +47,7 @@
   "kind": "film",
   "film": "Dhurandhar",
   "sa": 7,
-  "key": "G minor",
-  "near": "Notes fit Asavari thaat"
+  "key": "G minor"
  },
  {
   "id": "film/deewaana-deewaana",
@@ -61,21 +60,7 @@
   "kind": "film",
   "film": "Tere Ishk Mein",
   "sa": 11,
-  "key": "B minor",
-  "near": "Notes fit Asavari thaat"
- },
- {
-  "id": "film/maskara",
-  "artist": "A. R. Rahman",
-  "raga": "",
-  "title": "Maskara",
-  "seconds": 63.0,
-  "voice": true,
-  "source": "https://www.youtube.com/watch?v=DgKHBJWYpFs",
-  "kind": "film",
-  "film": "Main Vaapas Aaunga",
-  "sa": 7,
-  "key": "G major"
+  "key": "B minor"
  },
  {
   "id": "film/othaiyadi-pathayila",
@@ -89,7 +74,7 @@
   "film": "Kanaa",
   "sa": 11,
   "key": "B minor",
-  "near": "Notes fit Dhani"
+  "raag": "Dhani"
  },
  {
   "id": "film/jag-ghoomeya",
@@ -103,5 +88,18 @@
   "film": "Sultan",
   "sa": 6,
   "key": "F♯ major"
+ },
+ {
+  "id": "film/maskara",
+  "artist": "Vedang Raina",
+  "raga": "",
+  "title": "Maskara",
+  "seconds": 49.5,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=DgKHBJWYpFs",
+  "kind": "film",
+  "film": "Main Vaapas Aaunga",
+  "sa": 4,
+  "key": "E minor"
  }
 ]
