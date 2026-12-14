@@ -1,5 +1,5 @@
 'use strict';
-/* global $, S, save, esc, clamp, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
+/* global $, S, save, THAATS, buildPads, changedTuning, updateHeader, esc, clamp, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
 
 // =====================================================================
 // Recordings: performances kept in library/ (added with tools/library/add.py), shown as the
@@ -11,7 +11,7 @@ const Rec = {
   sa: 0, shift: 0, sung: [], a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
   audio: $('recAudio'),
   actx: null, src: null, shifter: null, // the audio graph, once the pitch has been moved
-  scale: null, top: null, // the notes in use (from Sa), and the highest one held
+  scale: null, share: [], top: null, // the notes in use (from Sa), and the highest one held
   keys: new Map(), lit: null, // the pads / keys under the timeline, by semitones from A4
 
   // What's remembered for each recording: pitch shift, speed, position and saved phrases.
@@ -195,9 +195,7 @@ const Rec = {
   // The notes this one uses, counted from Sa: a raga's, or for a film song whatever is really held
   // (it can have both Ni's and both Dha's). Slides pass through every note, so they don't count.
   findScale() {
-    const raga = ALL_RAGAS.get(this.item.raga);
-    if (raga) return new Set(RF.prep(raga).all);
-    const share = new Array(12).fill(0), c = this.cents;
+    const share = this.share = new Array(12).fill(0), c = this.cents;
     let total = 0;
     for (let i = 3; i < c.length - 4; i++) {
       // steady: within half a semitone for the 160 ms around it
@@ -206,7 +204,36 @@ const Rec = {
       share[RF.mod12(Math.round((c[i] - this.an.offset) / 100) - (this.sa - 9))]++;
       total++;
     }
+    const raga = ALL_RAGAS.get(this.item.raga);
+    if (raga) return new Set(RF.prep(raga).all);
     return new Set([...Array(12).keys()].filter(off => share[off] > total * 0.03));
+  },
+  // The raga to offer (the recording's own, or the closest one known), and the thaat: the raga's,
+  // or whichever of the ten holds most of what's sung.
+  choices() {
+    const name = this.item.raga || this.item.raag, raga = ALL_RAGAS.get(name);
+    if (raga && THAATS.some(t => t.name === raga.thaat)) return { raga: name, thaat: raga.thaat + ' thaat' };
+    const fit = t => {
+      const notes = new Set(t.scale.split(' ').map(x => LETTERS.indexOf(x)));
+      const inside = this.share.reduce((a, v, off) => a + (notes.has(off) ? v : 0), 0);
+      const unsung = [...notes].filter(off => !this.scale.has(off)).length;
+      return inside - unsung * 1e-3 * this.share.reduce((a, v) => a + v, 0);
+    };
+    const best = THAATS.reduce((a, t) => (fit(t) > fit(a) ? t : a));
+    return { raga: raga ? name : null, thaat: best.name + ' thaat' };
+  },
+  // The Sa the recording sounds at, with the pitch shift.
+  get soundingSa() { return RF.mod12(this.sa + this.shift); },
+  // Put the app's pads and tanpura on a raga or thaat, at this recording's Sa.
+  use(name) {
+    S.raga = name;
+    S.saPc = this.soundingSa;
+    S.first = S.extra = null; // its own tanpura tuning until you change it
+    save();
+    buildPads();
+    changedTuning();
+    updateHeader();
+    this.ui();
   },
   // A note's western name and octave, as it sounds with the pitch shift.
   western(n, shift = this.shift) {
@@ -405,6 +432,14 @@ const Rec = {
 
   ui() {
     $('recSa').textContent = NOTE_NAMES[RF.mod12(this.sa + this.shift)];
+    const c = this.choices();
+    for (const [id, name] of [['recRaga', c.raga], ['recThaat', c.thaat]]) {
+      const b = $(id), on = name && S.raga === name && S.saPc === this.soundingSa;
+      b.hidden = !name;
+      b.disabled = !!on;
+      b.dataset.name = name || '';
+      b.textContent = on ? `✓ ${name}` : `Set ${name}`;
+    }
     $('recTop').hidden = !this.top;
     if (this.top) $('recTop').textContent = `Highest ${this.western(this.top.n)}`;
     $('recShift').textContent = this.shift ? `${this.shift > 0 ? '+' : '−'}${Math.abs(this.shift)}` : '';
@@ -585,6 +620,7 @@ const Rec = {
 $('recBtn').onclick = () => Rec.open();
 $('recBack').onclick = () => { if (Rec.item) { Rec.leave(); Rec.showList(); } else Rec.close(); };
 $('recTop').onclick = () => { if (Rec.top) Rec.seek(Rec.top.start - 1); };
+for (const id of ['recRaga', 'recThaat']) $(id).onclick = () => Rec.use($(id).dataset.name);
 $('recPlay').onclick = () => Rec.toggle();
 $('recPrev').onclick = () => Rec.step(-1);
 $('recNext').onclick = () => Rec.step(1);
