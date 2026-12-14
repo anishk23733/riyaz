@@ -72,7 +72,7 @@ const Rec = {
     let body;
     if (tab === 'film') {
       body = all.filter(([x]) => x.kind === 'film').sort((a, b) => a[0].title.localeCompare(b[0].title))
-        .map(([x, i]) => row(x, i, x.title, `${x.artist} · ${x.film}`)).join('');
+        .map(([x, i]) => row(x, i, x.title, [x.near, x.artist, x.film].filter(Boolean).join(' · '))).join('');
     } else {
       // a tree: each raga, and the performances of it
       const own = all.filter(([x]) => x.kind !== 'film');
@@ -168,6 +168,7 @@ const Rec = {
     $('recName').textContent = `${item.kind === 'film' ? item.title : item.raga} · ${item.artist}`;
     $('recSub').textContent = this.about();
     $('recSource').innerHTML = this.link(item.source);
+    $('recNear').textContent = item.near || '';
     $('recTrack').hidden = !item.voice;
     this.track = 'audio';
     this.source(m.at || 0, false);
@@ -191,13 +192,21 @@ const Rec = {
 
   about() { return this.item.kind === 'film' ? this.item.film : this.item.title; },
 
-  // The notes this one uses, counted from Sa: a raga's, or for a film song whatever is really sung
-  // (it can have both Ni's and both Dha's).
+  // The notes this one uses, counted from Sa: a raga's, or for a film song whatever is really held
+  // (it can have both Ni's and both Dha's). Slides pass through every note, so they don't count.
   findScale() {
     const raga = ALL_RAGAS.get(this.item.raga);
     if (raga) return new Set(RF.prep(raga).all);
-    const total = this.an.dur.reduce((a, b) => a + b, 0);
-    return new Set([...Array(12).keys()].filter(off => this.an.dur[RF.mod12(this.sa + off - 9)] > total * 0.015));
+    const share = new Array(12).fill(0), c = this.cents;
+    let total = 0;
+    for (let i = 3; i < c.length - 4; i++) {
+      // steady: within half a semitone for the 160 ms around it
+      const near = c.slice(i - 3, i + 5);
+      if (near.includes(null) || Math.max(...near) - Math.min(...near) > 50) continue;
+      share[RF.mod12(Math.round((c[i] - this.an.offset) / 100) - (this.sa - 9))]++;
+      total++;
+    }
+    return new Set([...Array(12).keys()].filter(off => share[off] > total * 0.03));
   },
   // A note's western name and octave, as it sounds with the pitch shift.
   western(n, shift = this.shift) {
