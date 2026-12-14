@@ -114,5 +114,18 @@
   "film": "Bhaag Milkha Bhaag",
   "sa": 0,
   "key": "C major"
+ },
+ {
+  "id": "film/tu-jaane-na",
+  "artist": "Atif Aslam",
+  "raga": "",
+  "title": "Tu Jaane Na",
+  "seconds": 337.2,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=P8PWN1OmZOA",
+  "kind": "film",
+  "film": "Ajab Prem Ki Ghazab Kahani",
+  "sa": 7,
+  "key": "G major"
  }
 ]
