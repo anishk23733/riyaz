@@ -72,13 +72,33 @@ Check it against `pitch.json`: a duet shows the higher singer's note, and backin
 instruments that leak into the voice track can fool it. Tell the owner when the number is probably
 not the lead singer's.
 
-## 6. Lyrics
+## 6. Lyrics and meaning
 
-Read what `add.py` reported: coverage of the singing and share of lines starting on it. Then listen
-in the app. If the lines are early or late, change `lrc.shift` (seconds added to every line). To
-search for songs that have none: `python3 tools/library/lyrics.py` (`--dry-run` to preview). Do not
-use `--all` for one song, as it chooses every song's again. If you change a song's `--start`, find
-its lyrics again.
+The words are never in this repo. The entry only names an [LRCLIB](https://lrclib.net) record and a
+shift, and the phone fetches the words from it (`songview.js`).
+
+`add.py` picks a record and reports how much of the singing its lines cover and how many start on
+it. A good match is above about 80% covered with nearly every line on the singing. Lower numbers
+(Deewaana Deewaana 62%, Tum Se Hi 69%, Kabira 64% of lines) mean missing or mistimed lines: say so
+to the owner. These numbers come from the pitch track, so still listen.
+
+- **Find them again, or for songs with none:** `python3 tools/library/lyrics.py` (`--dry-run` to
+  preview). It only looks at records that name the title and either the film or a singer, so spell
+  those as the official release does. `--all` chooses every song's again and overwrites hand fixes:
+  don't use it for one song.
+- **Early or late:** change `lrc.shift` (seconds added to every line). Phones pick this up without
+  downloading the words again.
+- **A clip** (`--start`/`--end`) is matched to its place in the full song, so the shift is large and
+  negative (Maskara: about -151). If you change `--start`, find its lyrics again.
+- **Wrong or poor record:** `https://lrclib.net/api/search?q=<title>+<film>` lists others. Use one
+  with `syncedLyrics`, put its `id` in `lrc.id`, and set the shift by ear.
+- **Script:** Roman records are preferred. Hindi, Punjabi and Tamil script is converted on the phone
+  by `romanize.js`, so nothing needs doing. It goes by rules: fix a common misspelling in its
+  `WORDS` list. Any other script is shown as it is; tell the owner.
+
+**Meaning:** set `meaning` to a translation page for this exact song and version, after checking it
+opens (searching `<title> <film> lyrics translation` usually finds one, often on lyricsraag.com).
+Without it the button opens a web search. Link only; don't copy the translation anywhere.
 
 ## 7. Try it
 
@@ -88,12 +108,21 @@ python3 tools/library/serve.py      # http://localhost:8000
 
 Unregister the service worker first if the app looks old. Check: the song is listed and found by
 search; it plays; ½× is slower and in the **same key**; **Voice** works; the pads and highest note
-look right; with the phone upright the lyrics keep time.
+look right.
+
+Then check it upright, on a phone or in the browser's device view at 390 × 844 (a desktop window
+can't be made that narrow). Dismiss the Install card first: it covers the controls.
+
+- The lyrics keep time, and are in Roman letters.
+- Tapping a line jumps to it; **Loop line** goes round it; **Sargam** shows swaras that make sense
+  from that Sa (nonsense here often means the Sa is wrong).
+- The pads show only the notes in use, plus Sa, which is always there.
+- **Meaning** opens the right song.
 
 ## 8. Publish
 
 ```sh
-git pull --ff-only                       # other sessions work here too
+git pull --rebase --autostash           # other sessions work here too
 git add library/index.json library/film/<title>
 git commit -m "Library: <title>"
 git push
