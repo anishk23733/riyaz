@@ -19,7 +19,8 @@
   "kind": "film",
   "film": "Dhurandhar: The Revenge",
   "sa": 1,
-  "key": "C♯ major"
+  "key": "C♯ major",
+  "near": "Notes fit Khamaj thaat"
  },
  {
   "id": "film/aaya-tere-dar-par",
@@ -32,7 +33,8 @@
   "kind": "film",
   "film": "Veer-Zaara",
   "sa": 3,
-  "key": "D♯ major"
+  "key": "D♯ major",
+  "near": "Maru Bihag (one lyrics site)"
  },
  {
   "id": "film/gehra-hua",
@@ -44,8 +46,9 @@
   "source": "https://www.youtube.com/watch?v=0KYJPoGJcMc",
   "kind": "film",
   "film": "Dhurandhar",
-  "sa": 2,
-  "key": "D minor"
+  "sa": 7,
+  "key": "G minor",
+  "near": "Notes fit Asavari thaat"
  },
  {
   "id": "film/deewaana-deewaana",
@@ -58,7 +61,8 @@
   "kind": "film",
   "film": "Tere Ishk Mein",
   "sa": 11,
-  "key": "B minor"
+  "key": "B minor",
+  "near": "Notes fit Asavari thaat"
  },
  {
   "id": "film/maskara",
@@ -84,6 +88,20 @@
   "kind": "film",
   "film": "Kanaa",
   "sa": 11,
-  "key": "B minor"
+  "key": "B minor",
+  "near": "Notes fit Dhani"
+ },
+ {
+  "id": "film/jag-ghoomeya",
+  "artist": "Rahat Fateh Ali Khan",
+  "raga": "",
+  "title": "Jag Ghoomeya",
+  "seconds": 276.3,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=t10sQb0Zmjs",
+  "kind": "film",
+  "film": "Sultan",
+  "sa": 6,
+  "key": "F♯ major"
  }
 ]
