@@ -363,7 +363,7 @@ const Rec = {
     const lo = clamp(at(0.01), -12, -5), hi = clamp(this.top ? this.top.n - sa : at(0.99), 12, 31);
     const upright = SongView.on;
     const all = [];
-    for (let i = lo; i <= hi; i++) if (!upright || this.scale.has(RF.mod12(i))) all.push(i);
+    for (let i = lo; i <= hi; i++) if (!upright || !RF.mod12(i) || this.scale.has(RF.mod12(i))) all.push(i); // Sa always
     // upright there's height to spare: rows of roomy pads, low at the bottom, each row from a Sa or Pa where it can
     const count = upright ? (all.length > 20 ? 3 : 2) : 1, cuts = [0];
     for (let r = 1; r < count; r++) {
@@ -378,7 +378,7 @@ const Rec = {
     for (const [j, i] of all.entries()) {
       const n = sa + i, off = RF.mod12(i);
       const b = document.createElement('button');
-      b.className = 'rk' + (off === 0 ? ' sa' : '') + (this.scale.has(off) ? '' : ' out');
+      b.className = 'rk' + (off === 0 ? ' sa' : '') + (this.scale.has(off) || (upright && !off) ? '' : ' out');
       const swara = swaraText(LETTERS[off], Math.floor(i / 12));
       b.innerHTML = `<span>${swara}</span><small>${this.western(n)}</small>`;
       b.setAttribute('aria-label', `${swara} ${this.western(n)}`);
@@ -545,7 +545,7 @@ const Rec = {
       g.strokeStyle = off === 0 ? 'rgba(242, 163, 58, .45)' : `rgba(236, 234, 228, ${inR ? 0.13 : 0.04})`;
       g.lineWidth = off === 0 ? 1.5 : 1;
       g.beginPath(); g.moveTo(gutter, y); g.lineTo(W, y); g.stroke();
-      if (!inR) continue;
+      if (!inR && !(upright && !off)) continue;
       g.fillStyle = off === 0 ? '#f2a33a' : 'rgba(236, 234, 228, .6)';
       if (upright) { // over two octaves the names would pile up: leave some out
         if (off === 0 || labelled - y >= 12) { g.fillText(LETTERS[off], gutter - 8, y); labelled = y; }
