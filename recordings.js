@@ -1,5 +1,5 @@
 'use strict';
-/* global $, S, save, THAATS, buildPads, changedTuning, updateHeader, esc, clamp, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
+/* global SongView, $, S, save, THAATS, buildPads, changedTuning, updateHeader, esc, clamp, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
 
 // =====================================================================
 // Recordings: performances kept in library/ (added with tools/library/add.py), shown as the
@@ -8,7 +8,7 @@
 // =====================================================================
 const Rec = {
   items: null, item: null, query: '', hop: 0.02, cents: [], maybe: [], an: null, notes: [], phrases: [],
-  sa: 0, shift: 0, rate: 1, sung: [], a: null, b: null, loop: false, loops: 0, span: 8, center: 0, raf: 0,
+  sa: 0, shift: 0, rate: 1, sung: [], a: null, b: null, loop: false, loops: 0, span: 8, center: 0, range: 0, raf: 0,
   audio: new Deck($('recAudio')),
   scale: null, share: [], top: null, // the notes in use (from Sa), and the highest one held
   keys: new Map(), lit: null, // the pads / keys under the timeline, by semitones from A4
@@ -35,10 +35,12 @@ const Rec = {
       this.items = res.ok ? await res.json() : [];
     } catch { this.items = []; }
     if (!this.item) this.showList();
+    SongView.stock(this.items);
   },
   close() {
     this.leave();
     $('recView').hidden = true;
+    SongView.sync();
   },
 
   leave() {
@@ -47,9 +49,11 @@ const Rec = {
     this.remember({ at: this.audio.currentTime });
     cancelAnimationFrame(this.raf);
     this.item = null;
+    SongView.sync();
   },
 
   showList() {
+    SongView.sync();
     $('recList').hidden = false;
     $('recPlayer').hidden = true;
     $('recTools').hidden = true;
@@ -183,13 +187,14 @@ const Rec = {
     this.a = this.b = null;
     this.loop = false;
     this.loops = 0;
-    this.center = null;
+    this.center = this.range = null;
     $('recList').hidden = true;
     $('recPlayer').hidden = false;
     $('recTools').hidden = false;
     $('recName').textContent = `${item.kind === 'film' ? item.title : item.raga} · ${item.artist}`;
     $('recSub').textContent = this.about();
     $('recTrack').hidden = !item.voice;
+    SongView.open(item);
     this.track = 'audio';
     this.source(m.at || 0, false);
     this.speed(m.speed || 1);
@@ -333,6 +338,7 @@ const Rec = {
   },
 
   step(dir) {
+    if (SongView.step(dir)) return;
     const t = this.now;
     const p = dir > 0 ? this.phrases.find(x => x.start > t + 0.2) : [...this.phrases].reverse().find(x => x.start < t - 1);
     if (p) this.seek(p.start - 0.1);
@@ -355,7 +361,21 @@ const Rec = {
     const at = q => (ns.length ? ns[Math.floor(q * (ns.length - 1))] : 0);
     // up to the highest note sung (at least the upper Sa), so the last pad is not one nobody sings
     const lo = clamp(at(0.01), -12, -5), hi = clamp(this.top ? this.top.n - sa : at(0.99), 12, 31);
-    for (let i = lo; i <= hi; i++) {
+    const upright = SongView.on;
+    const all = [];
+    for (let i = lo; i <= hi; i++) if (!upright || this.scale.has(RF.mod12(i))) all.push(i);
+    // upright there's height to spare: rows of roomy pads, low at the bottom, each row from a Sa or Pa where it can
+    const count = upright ? (all.length > 20 ? 3 : 2) : 1, cuts = [0];
+    for (let r = 1; r < count; r++) {
+      const even = all.length * r / count;
+      const at = all.map((x, j) => j).filter(j => [0, 7].includes(RF.mod12(all[j])) && Math.abs(j - even) <= 1.5)
+        .sort((a, b) => Math.abs(a - even) - Math.abs(b - even))[0];
+      cuts.push(at ?? Math.round(even));
+    }
+    const rows = cuts.map(() => (upright ? el.appendChild(Object.assign(document.createElement('div'), { className: 'rk-row' })) : el));
+    el.classList.toggle('rows', upright);
+    el.dataset.rows = count;
+    for (const [j, i] of all.entries()) {
       const n = sa + i, off = RF.mod12(i);
       const b = document.createElement('button');
       b.className = 'rk' + (off === 0 ? ' sa' : '') + (this.scale.has(off) ? '' : ' out');
@@ -363,7 +383,7 @@ const Rec = {
       b.innerHTML = `<span>${swara}</span><small>${this.western(n)}</small>`;
       b.setAttribute('aria-label', `${swara} ${this.western(n)}`);
       this.press(b, 69 + n + this.shift);
-      el.appendChild(b);
+      rows[cuts.filter(c => c <= j).length - 1].appendChild(b);
       this.keys.set(n, b);
     }
   },
@@ -428,6 +448,7 @@ const Rec = {
     if ($('recPlay').textContent !== label) $('recPlay').textContent = label;
     const info = `${this.time(this.now)} / ${this.time(this.length)}` + (this.loops ? ` · loop ${this.loops + 1}` : '');
     if ($('recInfo').textContent !== info) $('recInfo').textContent = info;
+    SongView.frame();
     this.draw();
     this.light();
   },
@@ -483,7 +504,8 @@ const Rec = {
     const cv = $('recCanvas');
     if (!cv.clientWidth) return;
     const { g, W, H } = this.fit(cv);
-    const t = this.now, span = this.span, gutter = 50, nowX = gutter + (W - gutter) * 0.4;
+    const upright = SongView.on;
+    const t = this.now, span = upright ? 6 : this.span, gutter = upright ? 26 : 50, nowX = gutter + (W - gutter) * 0.4;
     const pps = (W - gutter) / span, xOf = s => nowX + (s - t) * pps;
     const t0 = t - (nowX - gutter) / pps, t1 = t + (W - nowX) / pps;
     const i0 = Math.max(0, Math.floor(t0 / this.hop)), i1 = Math.min(this.cents.length, Math.ceil(t1 / this.hop) + 1);
@@ -499,7 +521,10 @@ const Rec = {
     let target = near.length ? (near[Math.floor(near.length * 0.05)] + near[Math.floor(near.length * 0.95)]) / 2 : this.center;
     if (target == null) target = 600;
     this.center = this.center == null ? target : this.center + (target - this.center) * 0.08;
-    const range = clamp(near.length ? near[near.length - 1] - near[0] + 500 : 1900, 1600, 2800);
+    const spread = near.length ? near[near.length - 1] - near[0] : null;
+    const want = upright ? clamp((spread ?? 800) + 300, 1100, 2800) : clamp(spread != null ? spread + 500 : 1900, 1600, 2800);
+    this.range = upright && this.range ? this.range + (want - this.range) * 0.08 : want;
+    const range = this.range;
     const yOf = c => H / 2 - (c - this.center) / range * H;
 
     // the chosen phrase
@@ -514,6 +539,7 @@ const Rec = {
     // swara lines
     g.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
     g.textAlign = 'right'; g.textBaseline = 'middle';
+    let labelled = Infinity;
     for (let n = Math.ceil((this.center - range / 2) / 100); n <= Math.floor((this.center + range / 2) / 100); n++) {
       const off = RF.mod12(n), y = Math.round(yOf(n * 100)) + 0.5, inR = this.scale.has(off);
       g.strokeStyle = off === 0 ? 'rgba(242, 163, 58, .45)' : `rgba(236, 234, 228, ${inR ? 0.13 : 0.04})`;
@@ -521,6 +547,10 @@ const Rec = {
       g.beginPath(); g.moveTo(gutter, y); g.lineTo(W, y); g.stroke();
       if (!inR) continue;
       g.fillStyle = off === 0 ? '#f2a33a' : 'rgba(236, 234, 228, .6)';
+      if (upright) { // over two octaves the names would pile up: leave some out
+        if (off === 0 || labelled - y >= 12) { g.fillText(LETTERS[off], gutter - 8, y); labelled = y; }
+        continue;
+      }
       g.fillText(LETTERS[off], gutter - 30, y);
       g.save();
       g.font = '10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -613,7 +643,7 @@ Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.f
     el.addEventListener('pointercancel', end);
   };
   const cv = $('recCanvas');
-  drag(cv, () => Rec.now, (e, d) => Rec.seek(d.v - (e.clientX - d.x) / ((cv.clientWidth - 50) / Rec.span)));
+  drag(cv, () => Rec.now, (e, d) => Rec.seek(d.v - (e.clientX - d.x) / (SongView.on ? (cv.clientWidth - 26) / 6 : (cv.clientWidth - 50) / Rec.span)));
   const over = $('recOver');
   const at = e => { const r = over.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * Rec.length; };
   let moved = false;

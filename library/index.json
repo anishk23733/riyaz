@@ -20,7 +20,12 @@
   "kind": "film",
   "film": "Dhurandhar: The Revenge",
   "sa": 1,
-  "key": "C♯ major"
+  "key": "C♯ major",
+  "lrc": {
+   "id": 31260474,
+   "shift": 0.2
+  },
+  "meaning": "https://lyricsraag.com/phir-se-dhurandhar-the-revenge-translation/"
  },
  {
   "id": "film/aaya-tere-dar-par",
@@ -35,7 +40,11 @@
   "sa": 3,
   "key": "D♯ major",
   "near": "Maru Bihag (one lyrics site)",
-  "raag": "Maru Bihag"
+  "raag": "Maru Bihag",
+  "lrc": {
+   "id": 31376810,
+   "shift": -1.3
+  }
  },
  {
   "id": "film/gehra-hua",
@@ -48,7 +57,12 @@
   "kind": "film",
   "film": "Dhurandhar",
   "sa": 7,
-  "key": "G minor"
+  "key": "G minor",
+  "lrc": {
+   "id": 41761223,
+   "shift": 4.1
+  },
+  "meaning": "https://lyricsraag.com/gehra-hua-translation-dhurandhar-arijit-singh/"
  },
  {
   "id": "film/deewaana-deewaana",
@@ -61,7 +75,11 @@
   "kind": "film",
   "film": "Tere Ishk Mein",
   "sa": 11,
-  "key": "B minor"
+  "key": "B minor",
+  "lrc": {
+   "id": 36291658,
+   "shift": 0.0
+  }
  },
  {
   "id": "film/othaiyadi-pathayila",
@@ -75,7 +93,12 @@
   "film": "Kanaa",
   "sa": 11,
   "key": "B minor",
-  "raag": "Dhani"
+  "raag": "Dhani",
+  "lrc": {
+   "id": 35798019,
+   "shift": 2.1
+  },
+  "meaning": "https://lyricsraag.com/othaiyadi-pathayila-kanaa-translation/"
  },
  {
   "id": "film/jag-ghoomeya",
@@ -90,7 +113,11 @@
   "sa": 6,
   "key": "F♯ major",
   "near": "Madhmad Sarang",
-  "raag": "Madhmad Sarang"
+  "raag": "Madhmad Sarang",
+  "lrc": {
+   "id": 26524500,
+   "shift": 0.3
+  }
  },
  {
   "id": "film/maskara",
@@ -103,7 +130,12 @@
   "kind": "film",
   "film": "Main Vaapas Aaunga",
   "sa": 4,
-  "key": "E minor"
+  "key": "E minor",
+  "lrc": {
+   "id": 42300856,
+   "shift": -151.3
+  },
+  "meaning": "https://lyricsraag.com/maskara-main-vaapas-aaunga-translation/"
  },
  {
   "id": "film/o-rangrez",
@@ -118,7 +150,12 @@
   "sa": 5,
   "key": "F major",
   "near": "Khamaj",
-  "raag": "Khamaj"
+  "raag": "Khamaj",
+  "lrc": {
+   "id": 1013708,
+   "shift": 0.3
+  },
+  "meaning": "https://lyricsraag.com/o-rangrez-bhaag-milkha-bhaag-translation/"
  },
  {
   "id": "film/tu-jaane-na",
@@ -133,7 +170,12 @@
   "sa": 7,
   "key": "G major",
   "near": "Bilawal thaat",
-  "thaat": "Bilawal"
+  "thaat": "Bilawal",
+  "lrc": {
+   "id": 5871776,
+   "shift": 1.5
+  },
+  "meaning": "https://lyricsraag.com/tu-jaane-na-song-meaning-english-translation/"
  },
  {
   "id": "film/pee-loon",
@@ -146,7 +188,12 @@
   "kind": "film",
   "film": "Once Upon a Time in Mumbaai",
   "sa": 8,
-  "key": "G♯ major"
+  "key": "G♯ major",
+  "lrc": {
+   "id": 36061963,
+   "shift": 0.0
+  },
+  "meaning": "https://lyricsraag.com/pee-loon-once-upon-a-time-in-mumbai-translation/"
  },
  {
   "id": "film/tum-se-hi",
@@ -161,7 +208,12 @@
   "sa": 6,
   "key": "F♯ major",
   "near": "Bilawal thaat",
-  "thaat": "Bilawal"
+  "thaat": "Bilawal",
+  "lrc": {
+   "id": 33680927,
+   "shift": 0.3
+  },
+  "meaning": "https://lyricsraag.com/tum-se-hi-jab-we-met-translation/"
  },
  {
   "id": "film/bol-na-halke-halke",
@@ -174,7 +226,11 @@
   "kind": "film",
   "film": "Jhoom Barabar Jhoom",
   "sa": 9,
-  "key": "A major"
+  "key": "A major",
+  "lrc": {
+   "id": 35288052,
+   "shift": 0.2
+  }
  },
  {
   "id": "film/kabira-encore",
@@ -187,6 +243,11 @@
   "kind": "film",
   "film": "Yeh Jawaani Hai Deewani",
   "sa": 2,
-  "key": "D major"
+  "key": "D major",
+  "lrc": {
+   "id": 17143325,
+   "shift": 0.0
+  },
+  "meaning": "https://lyricsraag.com/kabira-encore-yeh-jawaani-hai-deewani-translation/"
  }
 ]

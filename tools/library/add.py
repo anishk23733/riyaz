@@ -243,6 +243,17 @@ def main():
     })
     if args.film:
         items[-1].update(kind='film', film=args.film, sa=int(sa), key=key, raga='')
+    if args.film:
+        print('Looking for timed lyrics…', flush=True)
+        try:
+            import lyrics
+            found = lyrics.find(items[-1])
+        except Exception as e:  # the song is added either way
+            found = None
+            print(f'  {e}')
+        if found:
+            items[-1]['lrc'] = found[0]
+        print(f'  {found[1] if found else "none found"}')
     index.write_text(json.dumps(items, indent=1, ensure_ascii=False) + '\n')
     voiced = sum(c is not None for c in cents) * HOP
     print(f'Added {out.relative_to(ROOT)}  ({seconds / 60:.1f} min, voice heard for {voiced / 60:.1f} min)')
