@@ -4,7 +4,7 @@ Follow all of these steps. `add.py` does the audio and pitch work, but its Sa is
 it knows nothing about ragas.
 
 **Before you start:** this repo is public and `main` is served by GitHub Pages, so pushing a song
-publishes its audio. Add only the songs the owner asked for. Never commit lyrics or translations.
+publishes its audio. Add only the songs the owner asked for.
 
 ## 1. Collect
 
@@ -74,7 +74,9 @@ not the lead singer's.
 
 ## 6. Lyrics and meaning
 
-The words are never in this repo (a local copy can sit in `lyrics/`, which git ignores). The entry only names an [LRCLIB](https://lrclib.net) record and a
+The words can be kept in `lyrics/<folder>.lrc`; its stamps are on the
+recording's own clock, and the app uses it instead when run with `serve.py`. Phones never see it,
+so put every timing fix in `lrc` too). The entry only names an [LRCLIB](https://lrclib.net) record and a
 shift, and the phone fetches the words from it (`songview.js`).
 
 `add.py` picks a record and reports how much of the singing its lines cover and how many start on
