@@ -82,7 +82,17 @@ Use a reliable translation for the same song and version as a reference, and lin
 wordless syllables without an English gloss.
 
 The app uses this file on desktop and mobile and displays the meaning in smaller text under
-its lyric. The [LRCLIB](https://lrclib.net) record and shift are a fallback when the file is missing.
+its lyric. It keeps a copy of every song's file from the first time Recordings is opened, for when a
+file can't be fetched. The [LRCLIB](https://lrclib.net) record and shift are a fallback when there
+is no file.
+
+**To fix what's on screen, edit the stamps in `lyrics/<folder>.lrc`**; they are on the recording's
+own clock. A stamp with no words ends the line before it. Changing these files needs no `sw.js`
+bump. Check each line, not just the first few: compare where its words are heard in `voice.m4a`
+(word timestamps from `mlx-whisper`, or forced alignment) with its stamp, and look for singing that
+has no line. Repeated refrains are easy to miss.
+
+### The fallback record
 
 `add.py` picks a record and reports how much of the singing its lines cover and how many start on
 it. A good match is above about 80% covered with nearly every line on the singing. Lower numbers
@@ -98,10 +108,8 @@ to the owner. These numbers come from the pitch track, so still listen.
 - **Right at first, then early or late from some point:** the record was timed to another edit. Add
   `"shifts": [[from, shift], …]`: from `from` seconds (on the record's own clock) lines move by that
   `shift` instead (Jag Ghoomeya: `[[190, 4.8]]`, after the second interlude).
-- **Check each line, not just the first few:** transcribe `voice.m4a` with word timestamps (e.g.
-  `mlx-whisper`) and compare where each line's words are heard with where the record puts them. The
-  numbers `add.py` prints can look perfect for a bad record (Dagabaaz Re: "100% covered", most
-  lines 5 s or more out).
+- **Don't trust the numbers alone:** those `add.py` prints can look perfect for a bad record
+  (Dagabaaz Re: "100% covered", most lines 5 s or more out).
 - **A clip** (`--start`/`--end`) is matched to its place in the full song, so the shift is large and
   negative (Maskara: about -151). If you change `--start`, find its lyrics again.
 - **Wrong or poor record:** `https://lrclib.net/api/search?q=<title>+<film>` lists others. Use one

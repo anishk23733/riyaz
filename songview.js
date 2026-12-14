@@ -3,9 +3,9 @@
 
 // =====================================================================
 // A film song with the phone upright: the pitch graph, two rows of pads and the lyrics, which keep
-// pace with the song and jump to a line when tapped. The words aren't kept in the app: the library
-// names an entry on lrclib.net and a shift in seconds ("lrc"), and the phone fetches them once.
-// Run from this computer (serve.py), a song's file in lyrics/ is used instead.
+// pace with the song and jump to a line when tapped. The words and their meanings are in the song's
+// file in lyrics/, and a copy is kept on the phone. A song with no file gets its words from the
+// lrclib.net entry the library names, moved by a shift in seconds ("lrc").
 // =====================================================================
 const SongView = {
   portrait: matchMedia('(orientation: portrait)'),
@@ -72,21 +72,28 @@ const SongView = {
     return text;
   },
 
-  // The copy in lyrics/ on this computer, if there is one. Its stamps are already on the
-  // recording's own clock, so no shift applies. This also works on a phone when the app
-  // is served from this computer over the local network.
+  // The song's file in lyrics/, if it has one. Its stamps are already on the recording's own clock,
+  // so no shift applies. The network is asked first, so an edit shows at once; the copy kept on the
+  // phone is for when that fails.
   async local(item) {
+    const slug = item.id.split('/').pop(), key = `riyaz-lyrics-file:${slug}`;
     try {
-      const res = await fetch(`lyrics/${item.id.split('/').pop()}.lrc`, { cache: 'no-store' });
-      return res.ok ? await res.text() : null;
-    } catch { return null; }
+      const res = await fetch(`lyrics/${slug}.lrc`, { cache: 'no-store' });
+      if (res.ok) {
+        const text = await res.text();
+        try { localStorage.setItem(key, text); } catch {}
+        return text;
+      }
+      if (res.status === 404) { localStorage.removeItem(key); return null; }
+    } catch {}
+    try { return localStorage.getItem(key); } catch { return null; }
   },
 
-  // Fetch the words of every film song not yet on the phone, one at a time, so they're there offline.
+  // Fetch the words of every film song, one at a time, so they're on the phone before they're needed.
   async stock(items) {
     let failed = 0;
     for (const item of items) {
-      if (!item.lrc) continue;
+      if (item.kind !== 'film' || await this.local(item) != null || !item.lrc) continue;
       try { await this.words(item.lrc.id); failed = 0; } catch {
         if (++failed === 2) return; // offline or refused: try another time
       }
