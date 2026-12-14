@@ -1,5 +1,5 @@
 'use strict';
-// Hindi (Devanagari) and Tamil lyrics in Roman letters, spelled the casual way, worked out on the
+// Hindi (Devanagari), Punjabi (Gurmukhi) and Tamil lyrics in Roman letters, spelled the casual way, worked out on the
 // phone from whatever it fetched. It goes by rules, so a few spellings will differ from the usual.
 const Romanize = (() => {
   // ----- Devanagari -----
@@ -76,9 +76,10 @@ const Romanize = (() => {
   }
 
   return text => {
-    if (!/[ऀ-ॿ஀-௿]/.test(text)) return text;
+    if (!/[ऀ-ॿ਀-੿஀-௿]/.test(text)) return text;
     const out = text.normalize('NFC')
       .replace(/[ऀ-ॣॱ-ॿ]+/g, hindi)
+      .replace(/[਀-੿]+/g, punjabi)
       .replace(/[஀-௿]+/g, tamil)
       .replace(/[।॥]/g, '');
     return out.charAt(0).toUpperCase() + out.slice(1);
