@@ -175,5 +175,18 @@
   "film": "Jhoom Barabar Jhoom",
   "sa": 9,
   "key": "A major"
+ },
+ {
+  "id": "film/kabira-encore",
+  "artist": "Arijit Singh, Harshdeep Kaur",
+  "raga": "",
+  "title": "Kabira (Encore)",
+  "seconds": 269.8,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=lwLVJ0E8gN4",
+  "kind": "film",
+  "film": "Yeh Jawaani Hai Deewani",
+  "sa": 2,
+  "key": "D major"
  }
 ]
