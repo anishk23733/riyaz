@@ -275,5 +275,45 @@
   "near": "Bilawal thaat",
   "thaat": "Bilawal",
   "meaning": "https://lyricsraag.com/dagabaaz-re-lyrics-translation-dabangg-2-rahat-fateh-ali-khan-shreya-ghoshal/"
+ },
+ {
+  "id": "film/aayat",
+  "artist": "Arijit Singh",
+  "raga": "",
+  "title": "Aayat",
+  "seconds": 262.0,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=XZ8NF2Yv7J0",
+  "kind": "film",
+  "film": "Bajirao Mastani",
+  "sa": 2,
+  "key": "D major",
+  "lrc": {
+   "id": 40416339,
+   "shift": 0.0
+  },
+  "raag": "Yaman",
+  "near": "Yaman (music reviews)",
+  "meaning": "https://lyricsraag.com/aayat-bajirao-mastani-translation/"
+ },
+ {
+  "id": "film/laal-ishq",
+  "artist": "Arijit Singh",
+  "raga": "",
+  "title": "Laal Ishq",
+  "seconds": 394.7,
+  "voice": true,
+  "source": "https://www.youtube.com/watch?v=TuJXwmHmwhQ",
+  "kind": "film",
+  "film": "Goliyon Ki Raasleela Ram-Leela",
+  "sa": 3,
+  "key": "E♭ major",
+  "lrc": {
+   "id": 6588674,
+   "shift": 0.0
+  },
+  "raag": "Bihag",
+  "near": "Bihag (Talat Aziz)",
+  "meaning": "https://lyricsraag.com/laal-ishq-lyrics-translation-goliyon-ki-raasleela-ram-leela/"
  }
 ]
