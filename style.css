@@ -1279,3 +1279,6 @@ body.rows .pad.split .half .sw { font-size: 24px; }
 body.rows .pad.split .half .tag { display: none; }
 #track.tiny .pad .tag { display: none; }
 body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + env(safe-area-inset-bottom)); }
+/* upright song page: the controls wrap onto a second row instead of scrolling out of sight */
+.rec.song .rec-controls { flex-wrap: wrap; justify-content: center; overflow: visible; row-gap: 6px; }
+.rec.song .rec-controls .sn-btn { height: 32px; border-radius: 16px; }
