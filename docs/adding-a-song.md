@@ -110,8 +110,11 @@ after a held note it often starts the next word up to 1.5 s early (it stretches 
 note), and it drops repeated phrases, so for those use the dip near the half's share of the line.
 The app's own cut finds the quietest moment within 0.4 s of the mark, and starts each phrase 0.12 s
 early, so a mark close to the word is enough. A lone word either side ("Oh,", "Yaara,") isn't worth
-its own phrase: leave it unmarked. Mark every line that has a comma or is longer than about 6 s and
-has an obvious half; repeated lines need their own marks. Wordless singing (an aalap) needs nothing:
+its own phrase: leave it unmarked. Mark every line that has a comma. Mark a line longer than about 6 s where
+the singer breathes between 30% and 80% of the way through: at a natural half, or before an ending
+held and ornamented on its own (*Ye kaali raat jakad | loon*, *…tumse | na jaane kyoon*). Check the
+word after the breath really starts there (within about 0.4 s): a dip inside a word is a consonant.
+A line sung in one breath stays whole. Repeated lines need their own marks, split at the same word. Wordless singing (an aalap) needs nothing:
 it is cut at breaths and at the notes the singer rests on, and listed as aalap.
 
 The line stamps matter as much: a stamp more than about half a second off makes Practice start the
