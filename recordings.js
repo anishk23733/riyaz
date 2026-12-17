@@ -30,7 +30,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && Aw
 // =====================================================================
 const Rec = {
   items: null, item: null, query: '', hop: 0.02, cents: [], maybe: [], an: null, notes: [], phrases: [],
-  sa: 0, shift: 0, rate: 1, sung: [], a: null, b: null, loop: false, loops: 0, span: 8, center: 0, range: 0, raf: 0,
+  sa: 0, shift: 0, rate: 1, sung: [], a: null, b: null, loop: false, loops: 0, span: 5.5, center: 0, range: 0, raf: 0,
   audio: new Deck($('recAudio')),
   scale: null, share: [], top: null, // the notes in use (from Sa), and the highest one held
   keys: new Map(), lit: null, // the pads / keys under the timeline, by semitones from A4
@@ -532,7 +532,7 @@ const Rec = {
     if (!cv.clientWidth) return;
     const { g, W, H } = this.fit(cv);
     const upright = SongView.on;
-    const t = this.now, span = upright ? 6 : this.span, gutter = upright ? 26 : 50, nowX = gutter + (W - gutter) * 0.4;
+    const t = this.now, span = upright ? 4 : this.span, gutter = upright ? 26 : 50, nowX = gutter + (W - gutter) * 0.4;
     const pps = (W - gutter) / span, xOf = s => nowX + (s - t) * pps;
     const t0 = t - (nowX - gutter) / pps, t1 = t + (W - nowX) / pps;
     const i0 = Math.max(0, Math.floor(t0 / this.hop)), i1 = Math.min(this.cents.length, Math.ceil(t1 / this.hop) + 1);
@@ -670,7 +670,7 @@ Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.f
     el.addEventListener('pointercancel', end);
   };
   const cv = $('recCanvas');
-  drag(cv, () => Rec.now, (e, d) => Rec.seek(d.v - (e.clientX - d.x) / (SongView.on ? (cv.clientWidth - 26) / 6 : (cv.clientWidth - 50) / Rec.span)));
+  drag(cv, () => Rec.now, (e, d) => Rec.seek(d.v - (e.clientX - d.x) / (SongView.on ? (cv.clientWidth - 26) / 4 : (cv.clientWidth - 50) / Rec.span)));
   const over = $('recOver');
   const at = e => { const r = over.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width, 0, 1) * Rec.length; };
   let moved = false;
