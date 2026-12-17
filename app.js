@@ -62,7 +62,7 @@ function ragaInfo(r) {
 // =====================================================================
 // Settings (remembered)
 // =====================================================================
-const DEFAULTS = { taal: 'Teentaal', tablaVol: 0.8, bayanVol: 0.7, saPc: 1, saOct: 3, cents: 0, raga: 'Yaman', slide: 'glide', second: 'pull', first: null, extra: null, bpm: 80, balance: 60, reeds: 'normal', room: 'room', mix: 'mix' };
+const DEFAULTS = { taal: 'Teentaal', tablaVol: 0.8, bayanVol: 0.7, saPc: 1, saOct: 3, cents: 0, raga: 'Yaman', slide: 'glide', second: 'pull', first: null, extra: null, bpm: 80, balance: 60, reeds: 'normal', room: 'room', mix: 'mix', labels: 'zigzag' };
 const S = Object.assign({}, DEFAULTS, (() => { try { return JSON.parse(localStorage.getItem('riyaz') || '{}'); } catch { return {}; } })());
 if (!ALL_RAGAS.has(S.raga)) S.raga = DEFAULTS.raga;
 if (S.first === 'auto') S.first = null;
@@ -858,6 +858,11 @@ function buildPads() {
 
   track.innerHTML = '';
   heldCount.clear();
+  // Settings > Swara on the pad: by pitch puts S and P halfway down, the higher form of the other
+  // swaras (R G M D N) a quarter down and the lower (r g m d n) three quarters down, the centres of a
+  // split pad's halves. Free play keeps the zig-zag.
+  const byPitch = S.labels === 'pitch' && !r.isFree;
+  track.classList.toggle('by-pitch', byPitch);
   for (const p of pads) {
     p.split = p.offs.length === 2;
     p.lo = p.offs[0];
@@ -873,7 +878,8 @@ function buildPads() {
     } else {
       // Zig-zag: S up · R G down · M P up · D N down
       const up = [0, 5, 6, 7].includes(p.lo);
-      el.className = 'pad' + (up ? '' : ' down') + (p.lo === 0 ? ' sa' : '');
+      const at = [0, 7].includes(p.lo) ? 'mid' : [2, 4, 6, 9, 11].includes(p.lo) ? 'hi' : 'lo';
+      el.className = 'pad' + (byPitch ? ' at-' + at : up ? '' : ' down') + (p.lo === 0 ? ' sa' : '');
       el.innerHTML = `<span class="sw">${swaraText(LETTERS[p.lo], p.oct)}</span><span class="tag">${swaraTag(r, p.lo)}</span>`;
     }
     track.appendChild(el);
@@ -1897,6 +1903,7 @@ document.querySelectorAll('[data-cents]').forEach(b => {
 });
 document.querySelectorAll('[data-slide]').forEach(b => { b.onclick = () => { S.slide = b.dataset.slide; save(); renderSettings(); }; });
 document.querySelectorAll('[data-second]').forEach(b => { b.onclick = () => { S.second = b.dataset.second; save(); renderSettings(); }; });
+document.querySelectorAll('[data-labels]').forEach(b => { b.onclick = () => { S.labels = b.dataset.labels; save(); renderSettings(); buildPads(); }; });
 document.querySelectorAll('[data-reeds]').forEach(b => { b.onclick = () => { S.reeds = b.dataset.reeds; save(); renderSettings(); previewHarmonium(); }; });
 document.querySelectorAll('[data-room]').forEach(b => { b.onclick = () => { S.room = b.dataset.room; save(); renderSettings(); applyRoom(); }; });
 document.querySelectorAll('[data-mix]').forEach(b => { b.onclick = () => { S.mix = b.dataset.mix; save(); renderSettings(); if (!micOn()) setAudioSession('playback'); }; });
@@ -1994,6 +2001,7 @@ function renderSettings() {
   document.querySelectorAll('[data-slide]').forEach(b => b.classList.toggle('sel', b.dataset.slide === S.slide));
   document.querySelectorAll('[data-second]').forEach(b => b.classList.toggle('sel', b.dataset.second === S.second));
   document.querySelectorAll('[data-reeds]').forEach(b => b.classList.toggle('sel', b.dataset.reeds === S.reeds));
+  document.querySelectorAll('[data-labels]').forEach(b => b.classList.toggle('sel', b.dataset.labels === S.labels));
   document.querySelectorAll('[data-room]').forEach(b => b.classList.toggle('sel', b.dataset.room === S.room));
   document.querySelectorAll('[data-mix]').forEach(b => b.classList.toggle('sel', b.dataset.mix === S.mix));
   renderStringChips();

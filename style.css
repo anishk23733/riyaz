@@ -190,6 +190,14 @@ button { cursor: pointer; touch-action: manipulation; }
 .pad.split .half.on { background: var(--pressed); border-color: var(--pressed); color: var(--pressed-ink); }
 .pad.split .half.on .tag { color: #5a4a30; background: rgba(0, 0, 0, .07); }
 .pad.on .tag { color: #5a4a30; background: rgba(0, 0, 0, .07); }
+/* by pitch (Settings): the swara's middle sits a quarter, half or three quarters down the pad */
+#track.by-pitch .pad:not(.split) { padding: 0; flex-direction: column; justify-content: flex-start; }
+#track.by-pitch .pad:not(.split)::before { content: ''; flex: none; height: calc(var(--at) - 18px - 6px); }
+#track.by-pitch .pad.at-hi { --at: 25%; }
+#track.by-pitch .pad.at-mid { --at: 50%; }
+#track.by-pitch .pad.at-lo { --at: 75%; }
+#track.by-pitch .pad.split .half, #track.by-pitch .pad.split .half.lo { flex-direction: column; justify-content: flex-start; padding: 0; }
+#track.by-pitch .pad.split .half::before { content: ''; flex: none; height: calc(50% - 15px - 6px); }
 
 /* ---------- navigation ---------- */
 .navbar {
