@@ -27,8 +27,7 @@ const SongView = {
     this.line = null;
     $('recLyList').textContent = '';
     $('recLyBack').hidden = true;
-    const link = $('recMeaning'), film = item.kind === 'film';
-    link.href = item.meaning || `https://www.google.com/search?q=${encodeURIComponent(`${item.title} ${item.film} lyrics meaning in English`)}`;
+    const film = item.kind === 'film';
     this.sync();
     if (film) this.load(item);
   },
@@ -148,25 +147,6 @@ const SongView = {
     return out;
   },
 
-  // The notes sung in a line, as swaras.
-  sargam(line) {
-    const base = RF.saOctave(Rec.an, RF.mod12(Rec.sa - 9)), out = [];
-    let run = null, from = 0;
-    const last = Math.min(Rec.cents.length, Math.round(line.end / Rec.hop));
-    for (let i = Math.round(line.t / Rec.hop); i <= last; i++) {
-      const c = i < last ? Rec.cents[i] : null;
-      const n = c == null ? null : Math.round((c - Rec.an.offset) / 100) - base;
-      if (n === run) continue;
-      if (run != null && (i - from) * Rec.hop >= 0.16) {
-        const s = swaraText(LETTERS[RF.mod12(run)], Math.floor(run / 12));
-        if (s !== out[out.length - 1]) out.push(s);
-      }
-      run = n;
-      from = i;
-    }
-    return out.join(' ');
-  },
-
   render() {
     const list = $('recLyList');
     list.textContent = '';
@@ -179,7 +159,7 @@ const SongView = {
         list.append(rest);
       }
       end = l.end;
-      const li = document.createElement('li'), b = document.createElement('button'), sg = document.createElement('span');
+      const li = document.createElement('li'), b = document.createElement('button');
       b.textContent = l.text;
       if (l.meaning) {
         const meaning = document.createElement('span');
@@ -188,9 +168,6 @@ const SongView = {
         meaning.textContent = l.meaning;
         b.append(meaning);
       }
-      sg.className = 'ly-sg';
-      sg.textContent = this.sargam(l);
-      b.append(sg);
       b.onclick = () => this.jump(i);
       li.dataset.i = i;
       li.append(b);
@@ -295,10 +272,3 @@ for (const ev of ['touchmove', 'wheel']) {
 }
 $('recLyBack').onclick = () => SongView.follow(true);
 $('recLine').onclick = () => SongView.loop();
-$('recSargam').onclick = () => {
-  const on = $('recView').classList.toggle('sargam');
-  $('recSargam').classList.toggle('sel', on);
-  $('recSargam').setAttribute('aria-pressed', on);
-  Drill.refresh();
-  SongView.follow(true);
-};

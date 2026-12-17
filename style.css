@@ -1139,9 +1139,9 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec.song .rec-tools { flex-basis: 100%; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
 .rec.song .rec-tools[hidden] { display: none; }
 .rec.song .rec-tools .sn-btn { height: 32px; border-radius: 16px; white-space: nowrap; align-items: center; justify-content: center; }
-.rec.song #recSargam.sel, .rec.song #recLine.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
-.rec.song .rec-stage { flex: 0 0 clamp(150px, 29vh, 300px); order: 1; }
-.rec.song:not(.film) .rec-stage { flex: 1 1 auto; } /* no lyrics: the graph takes their room */
+.rec.song #recLine.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
+.rec.song .rec-stage { flex: 0 0 clamp(96px, 17vh, 190px); order: 1; } /* low, to leave the words room */
+.rec.song:not(.film):not(.drill) .rec-stage { flex: 1 1 auto; } /* no lyrics: the graph takes their room */
 .rec.song .rec-keys { order: 2; }
 .rec.song .rec-lyrics { order: 3; }
 .rec.song .rec-over { order: 4; }
@@ -1157,8 +1157,6 @@ button:focus:not(:focus-visible) { outline: none; }
 .ly-scroll li > button { display: block; width: 100%; padding: 7px 4px; border: 0; border-radius: 10px; background: none; text-align: left; font-size: 19px; font-weight: 700; line-height: 1.3; color: #6d6b66; }
 .ly-scroll li.past > button { color: #8d8a83; }
 .ly-scroll li.cur > button { color: var(--text); }
-.ly-sg { display: none; margin-top: 3px; font-size: 13px; font-weight: 500; letter-spacing: .02em; color: var(--accent); }
-.rec.sargam .ly-sg { display: block; }
 .ly-meaning { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--muted); }
 .ly-rest, .ly-note { padding: 6px 4px; font-size: 13px; color: var(--muted); }
 .ly-note .sn-btn { height: 30px; padding: 0 12px; border-radius: 15px; }
@@ -1220,7 +1218,7 @@ button:focus:not(:focus-visible) { outline: none; }
 }
 @media (orientation: portrait) and (max-height: 700px) {
   /* short phones upright: a smaller graph and pads, so the lyrics keep a few lines */
-  .rec.song.film .rec-stage { flex-basis: clamp(110px, 20vh, 300px); }
+  .rec.song .rec-stage { flex-basis: clamp(80px, 14vh, 190px); }
   .rk-row, .rec.song .rec-keys[data-rows="3"] .rk-row { height: 36px; }
 }
 
@@ -1264,7 +1262,6 @@ button:focus:not(:focus-visible) { outline: none; }
 .dr-chunk.sel { border-color: var(--accent); background: var(--sa-bg); }
 .dr-chunk.playing { border-color: #4fd66b; box-shadow: 0 0 0 1px #4fd66b; }
 .dr-words { font-size: 15px; font-weight: 600; }
-.dr-sg { font-size: 13px; color: var(--accent); letter-spacing: .02em; overflow-wrap: anywhere; }
 .dr-len { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .dr-empty { margin: 8px 2px; font-size: 14px; color: var(--muted); }
 

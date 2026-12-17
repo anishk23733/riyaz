@@ -61,7 +61,7 @@ Fields for a film song in `library/index.json`:
 | `raag` | The established or closest raga, spelled as in `ragas.js` (e.g. `Madhmad Sarang`). Gives the **Set** raga button, and its thaat. |
 | `thaat` | A thaat from `THAATS` in `ragas.js`, without the word "thaat". Only needed with no `raag`; if neither is set the app picks the closest thaat from the notes. |
 | `near` | The label in the list: the raga, or "Bilawal thaat". Only what a source or the owner said; note a weak source, e.g. "(one lyrics site)". |
-| `meaning` | Optional link to an English translation on another site. |
+| `meaning` | Optional link to the English translation the meanings were checked against. |
 | `lrc` | `{"id": <lrclib.net id>, "shift": <seconds>}`, sometimes with `shifts`. See step 6. |
 
 ## 5. Check the highest note
@@ -136,7 +136,7 @@ to the owner. These numbers come from the pitch track, so still listen.
   by `romanize.js`, so nothing needs doing. It goes by rules: fix a common misspelling in its
   `WORDS` list. Any other script is shown as it is; tell the owner.
 
-**Meaning button:** `meaning` links to the reference translation. Without it the button opens a web search.
+**`meaning` link:** the reference translation, kept in the entry for reference; the app no longer shows a button for it.
 
 ## 7. Try it
 
@@ -153,10 +153,9 @@ can't be made that narrow). Dismiss the Install card first: it covers the contro
 
 - The lyrics keep time, and are in Roman letters.
 - The English meaning sits beneath each sung line and matches that line, including repeats.
-- Tapping a line jumps to it; **Loop line** goes round it; **Sargam** shows swaras that make sense
-  from that Sa (nonsense here often means the Sa is wrong).
+- Tapping a line jumps to it; **Loop line** goes round it; the notes on the graph make sense from
+  that Sa (nonsense there often means the Sa is wrong).
 - The pads show only the notes in use, plus Sa, which is always there.
-- **Meaning** opens the right song.
 - **Practice**: each phrase starts just before its first word and ends after its last; marked
   half-lines split where marked, with the right words on each half; the aalap is in pieces of a few
   seconds.

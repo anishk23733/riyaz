@@ -40,7 +40,6 @@ const Drill = {
     this.phase = 'idle';
     if (this.on) { this.build(); this.pick(0, 0, false); }
   },
-  refresh() { if (this.on && Rec.item) { const f = this.from, t = this.to; this.build(); this.pick(f, t, false); } },
 
   // Where the singer is, as [start, end] stretches in seconds, split only where they breathe.
   // With the voice's loudness (pitch.json's level) a breath is where the voice goes most of the way
@@ -254,7 +253,6 @@ const Drill = {
   render() {
     const list = $('drList');
     list.textContent = '';
-    const sargam = $('recView').classList.contains('sargam');
     this.groups.forEach((g, gi) => {
       const box = document.createElement('div');
       box.className = 'dr-group' + (g.words ? '' : ' wordless');
@@ -277,8 +275,7 @@ const Drill = {
         const c = this.chunks[ci], b = document.createElement('button');
         b.className = 'dr-chunk';
         b.dataset.i = ci;
-        const sg = g.words && sargam ? SongView.sargam({ t: c.start, end: c.end }) : '';
-        b.innerHTML = `<span class="dr-words">${esc(c.text)}</span>` + (sg ? `<span class="dr-sg">${esc(sg)}</span>` : '') +
+        b.innerHTML = `<span class="dr-words">${esc(c.text)}</span>` +
           `<span class="dr-len">${(c.end - c.start).toFixed(1)} s</span>`;
         if (alone && g.meaning) b.insertAdjacentHTML('beforeend', `<span class="dr-meaning" lang="en">${esc(g.meaning)}</span>`);
         b.onclick = () => this.pick(ci, ci, true);
