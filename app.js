@@ -906,6 +906,7 @@ function layout() {
   step = upright ? clamp(W / 7, PAD_MIN_UPRIGHT, PAD_MAX) : clamp(W / 9, PAD_MIN, PAD_MAX);
   pads.forEach((p, i) => { p.el.style.left = (i * step + 3) + 'px'; p.el.style.width = (step - 6) + 'px'; });
   track.style.width = pads.length * step + 'px';
+  track.classList.toggle('narrow', step < 80);
   // the minimap fits between the two arrows (56px each, 14px gaps, its own 3px padding)
   const room = document.querySelector('.navbar').clientWidth - 2 * 56 - 2 * 14 - 6;
   mm = clamp(Math.floor(room / Math.max(1, pads.length)), 5, 12);

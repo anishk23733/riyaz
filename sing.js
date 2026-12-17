@@ -350,7 +350,7 @@ const Sing = {
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, W, H);
 
-    const gutter = this.notesMode() ? 44 : 36, colW = clamp(W * 0.2, 120, 190), nowX = W - colW;
+    const gutter = this.notesMode() ? 44 : 36, colW = clamp(W * 0.2, W < 500 ? 96 : 120, 190), nowX = W - colW;
     $('singRead').style.width = colW + 'px';
     const pps = (nowX - gutter) / SING_SECONDS;
     const tLive = this.liveT();

@@ -158,6 +158,8 @@ button { cursor: pointer; touch-action: manipulation; }
   white-space: normal;
 }
 .pad .tag:empty { visibility: hidden; }
+/* narrow pads (upright, small phones): the tag shrinks so words like AVAROH and SAMVADI stay whole */
+#track.narrow .pad .tag { max-width: calc(100% - 4px); padding: 3px 2px; font-size: 8px; letter-spacing: 0; }
 .pad.sa { background: var(--sa-bg); border: 1.5px solid var(--accent); }
 .pad.on { background: var(--pressed); border-color: var(--pressed); color: var(--pressed-ink); }
 
@@ -435,7 +437,7 @@ button:focus:not(:focus-visible) { outline: none; }
   font-size: 13px;
 }
 .stepper button:active { background: #3a3a42; }
-.stepper .value { flex: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.stepper .value { flex: 1; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .stepper .big { font-size: 20px; }
 
 .seg { display: flex; height: 40px; border: 1px solid var(--line-2); border-radius: 20px; overflow: hidden; }
@@ -530,9 +532,7 @@ button:focus:not(:focus-visible) { outline: none; }
 
 /* ---------- narrow ---------- */
 @media (max-width: 700px) {
-  #tree { width: 44%; }
-  .browser-body { flex-direction: column; }
-  #tree { width: auto; max-height: 45%; border-right: none; border-bottom: 1px solid #26262b; }
+  #tree { width: 210px; }
   .settings-body { flex-direction: column; }
   .col.narrow { flex: none; }
   .col + .col { border-left: none; border-top: 1px solid #26262b; }
@@ -654,6 +654,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .tabla-mark.tali { background: #34343a; color: var(--text); }
 .tabla-mark.khali { border: 1.5px dashed var(--muted); color: var(--muted); }
 .chips.wrap { flex-wrap: wrap; }
+.col > .chips.wrap { flex: none; } /* in a column, take only the rows it needs */
 .chips.wrap button { flex: 0 0 auto; padding: 0 12px; }
 
 /* ---------- sing: pitch trace ---------- */
@@ -828,8 +829,11 @@ button:focus:not(:focus-visible) { outline: none; }
 .lib-lay button { padding: 0 14px; min-width: 46px; }
 
 @media (max-width: 700px) {
-  .lib-side { width: auto; max-height: 45%; border-right: none; border-bottom: 1px solid #26262b; }
+  .lib-side { width: 210px; }
   .lib-pill span { display: none; }
+}
+@media (orientation: portrait) and (max-width: 700px) {
+  .lib-side { width: auto; max-height: 45%; border-right: none; border-bottom: 1px solid #26262b; }
 }
 @media (orientation: landscape) and (max-height: 420px) {
   .lib-notation .sl { font-size: 19px; }
@@ -1034,7 +1038,10 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec-title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
 .rec-title b { font-size: 15px; }
 .rec-title span { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
-.rec-tools { display: flex; align-items: center; gap: 8px; }
+.rec-tools { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.rec-tools::-webkit-scrollbar { display: none; }
+.rec-tools > * { flex: none; }
+.rec-head .rec-title { min-width: 110px; } /* the tools scroll before the title disappears */
 .rec-sa { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
 .rec-sa b { color: var(--accent); }
 .rec-sa .sn-btn { width: 30px; padding: 0; }
@@ -1155,6 +1162,13 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec.song .rec-controls #recInfo { order: -1; flex: none; }
 
 /* ---------- the phone upright: the rest of the app ---------- */
+@media (orientation: portrait) and (max-width: 700px) {
+  /* the raga list above the raga (sideways, small phones keep them side by side) */
+  .browser-body { flex-direction: column; }
+  #tree { width: auto; max-height: 45%; border-right: none; border-bottom: 1px solid #26262b; }
+  .detail-actions { padding: 10px 12px 12px; }
+  .detail-actions .btn { flex: 1 1 auto; padding: 0 12px; }
+}
 @media (orientation: portrait) {
   /* top bar in two rows: raga and the icons, then the three instruments across the width */
   .topbar {
@@ -1167,11 +1181,10 @@ button:focus:not(:focus-visible) { outline: none; }
   .raga-chip { grid-area: raga; }
   .topbar-right { grid-area: right; }
   .center-btns { grid-area: center; }
-  .center-btns > button { flex: 1 1 0; min-width: 0; justify-content: center; }
-  .center-btns > .tabla-btn { flex-grow: 1.4; }
+  .center-btns > button { flex: 1 1 auto; min-width: 0; justify-content: center; padding: 0 12px; }
+  .center-btns svg { flex: none; }
   .topbar .tanpura-btn span { display: inline; }
   #stage { margin-top: 10px; }
-  .pad .tag { max-width: calc(100% - 6px); padding: 3px 4px; font-size: 8.5px; letter-spacing: 0; overflow-wrap: anywhere; }
   .phrase-panel { top: calc(112px + env(safe-area-inset-top)); max-height: calc(100% - 190px); }
 
   /* sing: the controls on one row, the phrases you sang on their own row beneath */
@@ -1187,4 +1200,18 @@ button:focus:not(:focus-visible) { outline: none; }
   .sheet-head { padding: 6px 12px; row-gap: 6px; }
   .sheet-head .search { flex: 1 1 100%; width: auto; }
   .detail-actions { flex-wrap: wrap; }
+}
+@media (orientation: portrait) and (max-width: 359px) {
+  /* the smallest phones: the instruments go by name alone */
+  .center-btns > button { padding: 0 10px; }
+  .center-btns .tanpura-btn svg, .center-btns .tabla-idle svg { display: none; }
+  .tabla-bol { min-width: 40px; }
+  #saHz { white-space: nowrap; }
+  .stepper button { min-width: 34px; }
+  .row-label { width: 58px; }
+}
+@media (orientation: portrait) and (max-height: 700px) {
+  /* short phones upright: a smaller graph and pads, so the lyrics keep a few lines */
+  .rec.song.film .rec-stage { flex-basis: clamp(110px, 20vh, 300px); }
+  .rk-row, .rec.song .rec-keys[data-rows="3"] .rk-row { height: 36px; }
 }
