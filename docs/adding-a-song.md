@@ -94,21 +94,28 @@ has no line. Repeated refrains are easy to miss.
 
 ### Half-lines for Practice
 
-Practice (Recordings → Practice) cuts each line into the phrases a singer would learn one at a time.
-It cuts by itself only where the singer breathes, so a line sung in one breath stays whole. A line
-with a comma or a natural half (*Kaahe khafa aise, | chulbul se bulbul?*) needs that point marked
-by hand: put `<m:ss.xx>` where the second half starts, the moment its first word begins (the time
-below is only an example).
+Practice (Recordings → Practice) plays each lyric line as one phrase, from the breath nearest its
+stamp to the next line's, and never splits a line by itself: which words fall either side of a
+breath can't be told from the audio. A line with a comma or a natural half (*Kaahe khafa aise, |
+chulbul se bulbul?*) needs that point marked by hand: put `<m:ss.xx>` where the second half starts,
+the moment its first word begins (the time below is only an example).
 
 ```
 [01:46.72]काहे ख़फ़ा ऐसे, <01:49.30>चुलबुल से बुलबुल?	Little songbird, why are you cross with Chulbul?
 ```
 
-Take the time from the same word timestamps you used for the line (the first word of the half), and
-check it against `pitch.json`: a half usually starts after a short dip in the pitch or the voice's
-`level`. Mark every line that has a comma or is longer than about 5 s and has an obvious half; leave
-short lines alone. Repeated lines need their own marks. Wordless singing (an aalap) needs nothing:
+Take the time from word timestamps (`mlx-whisper` with `word_timestamps=True`), then move it to
+the dip in the voice's `level` in `pitch.json` nearest the word's start. Whisper's times are rough:
+after a held note it often starts the next word up to 1.5 s early (it stretches the word over the
+note), and it drops repeated phrases, so for those use the dip near the half's share of the line.
+The app's own cut finds the quietest moment within 0.4 s of the mark, and starts each phrase 0.12 s
+early, so a mark close to the word is enough. A lone word either side ("Oh,", "Yaara,") isn't worth
+its own phrase: leave it unmarked. Mark every line that has a comma or is longer than about 6 s and
+has an obvious half; repeated lines need their own marks. Wordless singing (an aalap) needs nothing:
 it is cut at breaths and at the notes the singer rests on, and listed as aalap.
+
+The line stamps matter as much: a stamp more than about half a second off makes Practice start the
+line in the wrong place, so check each one against a dip in `level`, not only by ear.
 
 ### The fallback record
 

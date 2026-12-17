@@ -19,7 +19,6 @@ const Drill = {
   turnEnd: 0, turnLen: 0,
   then: localStorage.getItem('riyaz-drill-then') || 'wait', // wait | again | next
 
-  BREATH: 0.15,   // a breath this long splits a phrase
   MIN: 0.8,       // phrases shorter than this join their neighbour
   APART: 4,       // singing this far from the line before starts a group of its own
   LONG: 8,        // wordless singing (an aalap) is cut further until no phrase is longer than this
@@ -42,73 +41,84 @@ const Drill = {
   },
 
   // Where the singer is, as [start, end] stretches in seconds, split only where they breathe.
-  // With the voice's loudness (pitch.json's level) a breath is where the voice goes most of the way
-  // down to its resting level; a consonant drops the pitch but not the loudness, so it doesn't split,
-  // and each stretch takes in the consonants and breath before the first note and the tail after the
-  // last. Without it, gaps in the pitch have to do, and the edges are guessed.
+  // The pitch drops out on every consonant, so a gap in it is a breath only if the voice's loudness
+  // (pitch.json's level) dips well below the singing either side, falls to the song's resting level,
+  // or the gap lasts half a second. A stretch ends where its tail has died down into the dip and the
+  // next starts where its first consonant rises out of it, so the consonant goes with its own word.
+  // Without the loudness, gaps in the pitch have to do, and the edges are guessed.
   runs() {
     const hop = Rec.hop, c = Rec.cents, m = Rec.maybe, L = Rec.level, n = c.length;
     const voiced = i => c[i] != null || m[i] != null;
-    if (!L) {
-      const out = [];
-      for (let i = 0; i < n; i++) {
-        if (!voiced(i)) continue;
-        const t = i * hop, last = out[out.length - 1];
-        if (last && t - last[1] <= 0.08 + hop) last[1] = t + hop; else out.push([t, t + hop]);
-      }
-      this.lead = 0.12; this.tail = 0.25;
-      return out.filter(r => r[1] - r[0] >= 0.06);
+    const v = []; // voiced stretches as frame ranges, flickers under 80 ms joined
+    for (let i = 0; i < n; i++) {
+      if (!voiced(i)) continue;
+      const last = v[v.length - 1];
+      if (last && i - last[1] <= 0.08 / hop) last[1] = i + 1; else v.push([i, i + 1]);
     }
+    this.gapAt = null;
+    if (!L) {
+      this.lead = 0.12; this.tail = 0.25; this.breath = 0.3; this.overlap = false;
+      return v.map(([a, b]) => [a * hop, b * hop]).filter(r => r[1] - r[0] >= 0.06);
+    }
+    // a cut can only be placed to within a consonant (the voice dips for a b or a t too), so each
+    // phrase starts a little early: a sliver of the last syllable is better than a lost consonant
+    this.lead = 0.12; this.tail = 0.04; this.breath = 0.01; this.overlap = true;
     // the song's resting level (long rests) and singing level, and the line between them
     const rest = [], sung = [];
-    for (let i = 0; i < n;) {
-      if (voiced(i)) { sung.push(L[i]); i++; continue; }
-      let j = i;
-      while (j < n && !voiced(j)) j++;
-      if ((j - i) * hop > 1.5) for (let k = i + 10; k < j - 10; k++) rest.push(L[k]);
-      i = j;
+    for (let k = 0; k < v.length; k++) {
+      for (let i = v[k][0]; i < v[k][1]; i++) sung.push(L[i]);
+      const g0 = v[k][1], g1 = k + 1 < v.length ? v[k + 1][0] : n;
+      if ((g1 - g0) * hop > 1.5) for (let i = g0 + 10; i < g1 - 10; i++) rest.push(L[i]);
     }
     const median = a => (a.length ? a.slice().sort((x, y) => x - y)[a.length >> 1] : null);
     const R = median(rest) ?? -70, Sg = median(sung) ?? -5, thr = R + 0.35 * (Sg - R);
+    const quietest = (a, b) => { let k = a; for (let i = a; i < b; i++) if (L[i] < L[k]) k = i; return k; };
+    const near = (a, b) => { const x = []; for (let i = Math.max(0, a); i < Math.min(n, b); i++) if (voiced(i)) x.push(L[i]); return median(x) ?? Sg; };
+    // where the voice rises out of a dip at k towards frame a, and dies back into it after frame b
+    const rise = (k, a) => { let s = a; while (s > k + 1 && a - s < 0.5 / hop && L[s - 1] > L[k] + 6) s--; return s; };
+    const fall = (b, k) => { let e = b; while (e < k && e - b < 0.6 / hop && L[e] > L[k] + 6) e++; return e; };
     const out = [];
-    for (let i = 0; i < n;) {
-      if (!voiced(i) && L[i] < thr) { i++; continue; }
-      let j = i;
-      while (j < n && (voiced(j) || L[j] >= thr)) j++;
-      // inside one loud stretch: the voiced parts. A pitch gap of half a second is a breath even where
-      // reverb or the band leaking into the voice keeps it loud (a consonant is far shorter).
-      const parts = [];
-      for (let k = i; k < j; k++) {
-        if (!voiced(k)) continue;
-        const last = parts[parts.length - 1];
-        if (last && (k - last[1]) * hop < 0.45) last[1] = k + 1; else parts.push([k, k + 1]);
+    let start = null, end = 0;
+    for (const [a, b] of v) {
+      if (start == null) {
+        const k = quietest(Math.max(0, a - Math.round(0.6 / hop)), a);
+        start = k < a ? rise(k, a) : a; end = b;
+        continue;
       }
-      const kept = parts.filter(([a, b]) => (b - a) * hop >= 0.1);
-      kept.forEach(([a, b], q) => {
-        // reach out for the consonants before and the tail after, leaving a breath's width between parts
-        const before = q ? (a - kept[q - 1][1]) * hop : Infinity, after = q + 1 < kept.length ? (kept[q + 1][0] - b) * hop : Infinity;
-        const s0 = Math.max(i * hop, a * hop - Math.min(0.5, before / 2 - 0.1));
-        const e0 = Math.min(j * hop, b * hop + Math.min(0.6, after / 2 - 0.1));
-        const prev = out[out.length - 1];
-        out.push([Math.max(s0, prev ? prev[1] : 0), e0]);
-      });
-      i = j;
+      const g0 = end, g1 = a, k = quietest(g0, g1), len = (g1 - g0) * hop;
+      const breath = len >= 0.45 || L[k] < thr || (len >= 0.06 && L[k] <= Math.min(near(g0 - 25, g0), near(g1, g1 + 25)) - 15);
+      if (!breath) { end = b; continue; }
+      out.push([start, fall(g0, k)]);
+      start = rise(k, g1); end = b;
     }
-    this.lead = 0.04; this.tail = 0.08;
-    return out;
+    if (start != null) out.push([start, fall(end, quietest(end, Math.min(n, end + Math.round(0.6 / hop))))]);
+    const runs = out.filter(([a, b]) => (b - a) * hop >= 0.1).map(([a, b]) => [a * hop, b * hop]);
+    // for lining up lines: which frames are between stretches
+    this.gapAt = new Uint8Array(n).fill(1);
+    for (const [a, b] of runs) this.gapAt.fill(0, Math.round(a / hop), Math.round(b / hop));
+    return runs;
   },
 
-  // The gap nearest `t` (within `before` s earlier or `after` s later), as its middle, or t itself.
-  snap(runs, t, before, after) {
-    let best = null;
-    for (let k = 1; k < runs.length; k++) {
-      const g0 = runs[k - 1][1], g1 = runs[k][0], mid = (g0 + g1) / 2;
-      if (g1 <= g0) continue;
-      const d = t >= g0 && t <= g1 ? 0 : Math.abs(mid - t);
-      if (mid < t - before || mid > t + after) continue;
-      if (!best || d < best.d) best = { d, mid };
+  // Where to cut near `t` (within `before` s earlier or `after` s later): the quietest moment,
+  // favouring a breath and, by `per` dB a second, the time given. Without the loudness, the middle of the nearest gap.
+  cutNear(runs, t, before, after, per = 25) {
+    const L = Rec.level, hop = Rec.hop;
+    if (!L) {
+      let best = null;
+      for (let k = 1; k < runs.length; k++) {
+        const g0 = runs[k - 1][1], g1 = runs[k][0], mid = (g0 + g1) / 2;
+        if (g1 <= g0 || mid < t - before || mid > t + after) continue;
+        const d = t >= g0 && t <= g1 ? 0 : Math.abs(mid - t);
+        if (!best || d < best.d) best = { d, mid };
+      }
+      return best ? best.mid : t;
     }
-    return best ? best.mid : t;
+    let best = null;
+    for (let i = Math.max(0, Math.round((t - before) / hop)); i <= Math.min(L.length - 1, Math.round((t + after) / hop)); i++) {
+      const cost = L[i] + per * Math.abs(i * hop - t) + (this.gapAt[i] ? -8 : Rec.cents[i] != null ? 4 : 0);
+      if (!best || cost < best.cost) best = { cost, i };
+    }
+    return best ? best.i * hop : t;
   },
   // The runs between two moments, cut where they cross them.
   within(runs, a, b) {
@@ -130,12 +140,12 @@ const Drill = {
     if (lines.length) {
       // each line runs from the breath nearest its time stamp to the next line's
       const at = [];
-      lines.forEach((l, i) => { at.push(Math.max(this.snap(runs, l.t, 1.5, 1), i ? at[i - 1] + 0.3 : 0)); });
+      lines.forEach((l, i) => { at.push(Math.max(this.cutNear(runs, l.t, 0.7, 0.4), i ? at[i - 1] + 0.3 : 0)); });
       add('', '', this.within(runs, 0, at[0]), null);
       lines.forEach((l, i) => {
         const end = i + 1 < lines.length ? at[i + 1] : length, rs = this.within(runs, at[i], end);
         // half-lines marked in the lyrics file: cut there (at a breath if there's one close by)
-        const parts = l.parts && l.parts.map((p, k) => ({ text: p.text, t: k ? this.snap(rs, p.t, 0.4, 0.4) : at[i] }));
+        const parts = l.parts && l.parts.map((p, k) => ({ text: p.text, t: k ? this.cutNear(rs, p.t, 0.4, 0.4) : at[i] }));
         add(l.text, l.meaning, rs, parts);
       });
     } else {
@@ -156,13 +166,13 @@ const Drill = {
           if (rs.length) { pieces.push(rs); texts.push(p.text); }
           else if (texts.length) texts[texts.length - 1] += ' ' + p.text; // nothing sung there: keep its words
         });
+      } else if (words) {
+        // a line with no marks is one phrase: which words fall either side of a breath can't be told
+        pieces = [g.runs]; texts = [words];
       } else {
-        const commas = words ? words.split(/(?<=[,;!?])\s+/).filter(Boolean) : [];
-        pieces = this.split(g.runs, commas.length > 1 ? commas.length : 0);
-        if (!words) pieces = pieces.flatMap(p => this.cut(p));
         // singing with no words is called aalap; its notes aren't shown, as the note reading isn't good enough yet
-        texts = !words ? pieces.map((p, i) => `Aalap ${i + 1}`)
-          : pieces.length === 1 ? [words] : pieces.length === commas.length ? commas : this.share(words, pieces);
+        pieces = this.split(g.runs).flatMap(p => this.cut(p));
+        texts = pieces.map((p, i) => `Aalap ${i + 1}`);
       }
       if (!pieces.length) continue;
       const group = { title: words || `Aalap${++wordless > 1 ? ` ${wordless}` : ''}`, meaning: g.meaning, words: !!words, chunks: [] };
@@ -172,36 +182,29 @@ const Drill = {
       });
       this.groups.push(group);
     }
-    // a phrase never runs into the next one's start
-    for (let i = 0; i + 1 < this.chunks.length; i++) {
+    // without the loudness the edges are guesses: a phrase never runs into the next one's start
+    if (!this.overlap) for (let i = 0; i + 1 < this.chunks.length; i++) {
       const a = this.chunks[i], b = this.chunks[i + 1];
       if (a.end > b.start) a.end = b.start = (a.end - this.tail + b.start + this.lead) / 2;
     }
     this.render();
   },
 
-  // Runs grouped into phrases at every breath; for a line with commas, at its longest breaths, one
-  // fewer than its parts, if it has that many.
-  split(runs, count) {
-    const gaps = runs.slice(1).map((r, i) => ({ i: i + 1, len: r[0] - runs[i][1] })).filter(g => g.len >= this.BREATH);
-    let cuts = gaps.map(g => g.i);
-    if (count > 1 && gaps.length >= count - 1) cuts = gaps.sort((a, b) => b.len - a.len).slice(0, count - 1).map(g => g.i);
-    cuts.sort((a, b) => a - b);
-    let pieces = [], from = 0;
-    for (const c of [...cuts, runs.length]) { pieces.push(runs.slice(from, c)); from = c; }
-    pieces = pieces.filter(p => p.length);
-    if (count > 1 && pieces.length === count) return pieces; // matches the commas: keep them as they are
-    // too short to sing on its own: join the neighbour across the shorter pause
+  // Singing with no words, cut at every breath that leaves pieces of MIN seconds or more, longest
+  // breaths first.
+  split(runs) {
+    if (!runs.length) return [];
     const len = p => p[p.length - 1][1] - p[0][0];
-    for (let k = 0; pieces.length > 1 && k < 100; k++) {
-      const i = pieces.findIndex(p => len(p) < this.MIN);
-      if (i < 0) break;
-      const before = i > 0 ? pieces[i][0][0] - pieces[i - 1][pieces[i - 1].length - 1][1] : Infinity;
-      const after = i + 1 < pieces.length ? pieces[i + 1][0][0] - pieces[i][pieces[i].length - 1][1] : Infinity;
-      const j = before <= after ? i - 1 : i;
-      pieces.splice(j, 2, [...pieces[j], ...pieces[j + 1]]);
-    }
-    return pieces;
+    const piecesAt = cuts => {
+      const out = [];
+      let from = 0;
+      for (const c of [...cuts].sort((a, b) => a - b).concat(runs.length)) { out.push(runs.slice(from, c)); from = c; }
+      return out;
+    };
+    const gaps = runs.slice(1).map((r, i) => ({ i: i + 1, len: r[0] - runs[i][1] })).filter(g => g.len >= this.breath);
+    const cuts = [];
+    for (const g of gaps.sort((a, b) => b.len - a.len)) if (piecesAt([...cuts, g.i]).every(p => len(p) >= this.MIN)) cuts.push(g.i);
+    return piecesAt(cuts);
   },
 
   // A long stretch of wordless singing, cut at its longest pause (however short) until every
@@ -235,21 +238,6 @@ const Drill = {
     return [...this.atRest(before), ...this.atRest(after)];
   },
 
-  // The line's words shared out over its phrases by how long each is sung.
-  share(words, pieces) {
-    const list = words.split(/\s+/), dur = pieces.map(p => p.reduce((a, r) => a + r[1] - r[0], 0));
-    const total = dur.reduce((a, b) => a + b, 0) || 1;
-    const out = [];
-    let at = 0, w = 0;
-    dur.forEach((d, i) => {
-      at += d;
-      const upto = i === dur.length - 1 ? list.length : Math.max(w + 1, Math.round(at / total * list.length));
-      out.push(list.slice(w, Math.min(upto, list.length)).join(' ') || '…');
-      w = Math.min(upto, list.length);
-    });
-    return out;
-  },
-
   render() {
     const list = $('drList');
     list.textContent = '';
@@ -259,13 +247,6 @@ const Drill = {
       const head = document.createElement('button');
       head.className = 'dr-line';
       head.textContent = g.title;
-      if (g.meaning) {
-        const m = document.createElement('span');
-        m.className = 'dr-meaning';
-        m.lang = 'en';
-        m.textContent = g.meaning;
-        head.append(m);
-      }
       head.onclick = () => this.pick(g.chunks[0], g.chunks[g.chunks.length - 1], true);
       // a line sung in one go is its own phrase: no heading repeating its words
       const alone = g.words && g.chunks.length === 1;
@@ -277,7 +258,6 @@ const Drill = {
         b.dataset.i = ci;
         b.innerHTML = `<span class="dr-words">${esc(c.text)}</span>` +
           `<span class="dr-len">${(c.end - c.start).toFixed(1)} s</span>`;
-        if (alone && g.meaning) b.insertAdjacentHTML('beforeend', `<span class="dr-meaning" lang="en">${esc(g.meaning)}</span>`);
         b.onclick = () => this.pick(ci, ci, true);
         c.el = b;
         row.append(b);

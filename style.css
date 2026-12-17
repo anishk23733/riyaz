@@ -1256,7 +1256,6 @@ button:focus:not(:focus-visible) { outline: none; }
 .dr-group { flex: none; display: flex; flex-direction: column; gap: 6px; }
 .dr-line { padding: 2px; border: 0; background: none; text-align: left; font-size: 15px; font-weight: 700; color: var(--text); }
 .dr-group.wordless .dr-line { font-size: 13px; color: var(--muted); }
-.dr-meaning { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
 .dr-chunks { display: flex; flex-wrap: wrap; gap: 6px; }
 .dr-chunk { max-width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 11px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); text-align: left; }
 .dr-chunk.sel { border-color: var(--accent); background: var(--sa-bg); }
