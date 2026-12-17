@@ -124,9 +124,17 @@ const SongView = {
     const stamps = [...lrc.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\](.*)/g)]
       .map(m => {
         const [lyric, meaning = ''] = hasMeanings ? m[3].split('\t') : [m[3]];
+        // <m:ss.xx> inside a line marks where a part of it (a half-line) starts, for Practice
+        const bits = lyric.split(/<(\d+):(\d+(?:\.\d+)?)>/), parts = [];
+        if (bits[0].trim()) parts.push({ t: null, text: Romanize(bits[0].trim()) });
+        for (let k = 1; k + 2 < bits.length + 1; k += 3) {
+          const text = Romanize((bits[k + 2] || '').trim());
+          if (text) parts.push({ t: moved(Number(bits[k]) * 60 + Number(bits[k + 1])), text });
+        }
         return {
           t: moved(Number(m[1]) * 60 + Number(m[2])),
-          text: Romanize(lyric.trim()),
+          text: parts.map(p => p.text).join(' '),
+          parts: parts.length > 1 ? parts : null,
           meaning: meaning.trim()
         };
       })
@@ -135,7 +143,7 @@ const SongView = {
     stamps.forEach((x, i) => {
       if (!x.text || x.t < -0.5 || x.t >= length - 0.5) return;
       const next = i + 1 < stamps.length ? stamps[i + 1].t : length;
-      out.push({ t: Math.max(0, x.t), end: Math.min(next, x.t + 12, length), text: x.text, meaning: x.meaning });
+      out.push({ t: Math.max(0, x.t), end: Math.min(next, x.t + 12, length), text: x.text, parts: x.parts, meaning: x.meaning });
     });
     return out;
   },

@@ -92,6 +92,24 @@ bump. Check each line, not just the first few: compare where its words are heard
 (word timestamps from `mlx-whisper`, or forced alignment) with its stamp, and look for singing that
 has no line. Repeated refrains are easy to miss.
 
+### Half-lines for Practice
+
+Practice (Recordings → Practice) cuts each line into the phrases a singer would learn one at a time.
+It cuts by itself only where the singer breathes, so a line sung in one breath stays whole. A line
+with a comma or a natural half (*Kaahe khafa aise, | chulbul se bulbul?*) needs that point marked
+by hand: put `<m:ss.xx>` where the second half starts, the moment its first word begins (the time
+below is only an example).
+
+```
+[01:46.72]काहे ख़फ़ा ऐसे, <01:49.30>चुलबुल से बुलबुल?	Little songbird, why are you cross with Chulbul?
+```
+
+Take the time from the same word timestamps you used for the line (the first word of the half), and
+check it against `pitch.json`: a half usually starts after a short dip in the pitch or the voice's
+`level`. Mark every line that has a comma or is longer than about 5 s and has an obvious half; leave
+short lines alone. Repeated lines need their own marks. Wordless singing (an aalap) needs nothing:
+it is cut at breaths and at the notes the singer rests on, and listed as aalap.
+
 ### The fallback record
 
 `add.py` picks a record and reports how much of the singing its lines cover and how many start on
@@ -139,6 +157,9 @@ can't be made that narrow). Dismiss the Install card first: it covers the contro
   from that Sa (nonsense here often means the Sa is wrong).
 - The pads show only the notes in use, plus Sa, which is always there.
 - **Meaning** opens the right song.
+- **Practice**: each phrase starts just before its first word and ends after its last; marked
+  half-lines split where marked, with the right words on each half; the aalap is in pieces of a few
+  seconds.
 
 ## 8. Publish
 
@@ -168,3 +189,7 @@ If you have the original download, convert from that.
 ## Changing the pitch tracker
 
 `uv run tools/library/add.py --retrack library/<folder>` rebuilds `pitch.json` from the saved voice.
+
+`pitch.json` also holds the voice's loudness (`level`), which Practice uses to tell a breath from a
+consonant. `add.py` writes it; `python3 tools/library/level.py [library/<folder>]` adds it to songs
+that don't have it, without tracking the pitch again.

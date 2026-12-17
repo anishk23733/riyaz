@@ -125,7 +125,20 @@ def track(voice):
     guess = sung & ~ok & (conf >= 0.1) & (rms >= max(0.003, 0.08 * loud))
     cents = 1200 * np.log2(f0 / 440)  # above A4
     keep = lambda mask: [int(round(c)) if m else None for c, m in zip(cents, mask)]
-    return keep(ok), keep(steady(cents, guess)), len(voice) / SR
+    return keep(ok), keep(steady(cents, guess)), len(voice) / SR, levels(voice, len(f0))
+
+
+def levels(voice, frames):
+    """How loud the voice is every HOP seconds, in whole dB below its loud parts (0 = as loud as 1 in 20
+    frames, -80 = silent), over 32 ms around each moment. Practice tells a breath (it goes quiet) from a
+    consonant (the pitch drops out but the voice doesn't) with it, and finds where a phrase really starts."""
+    hop = int(SR * HOP)
+    pad = np.pad(voice.astype(np.float64), (256, 256 + hop * 2))
+    power = np.convolve(pad ** 2, np.ones(512) / 512, 'valid')[::hop][:frames]
+    power = np.pad(power, (0, frames - len(power)))
+    rms = np.sqrt(power)
+    db = 20 * np.log10(rms / max(np.percentile(rms, 95), 1e-9) + 1e-9)
+    return [int(round(x)) for x in np.clip(db, -80, 0)]
 
 
 NOTES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
@@ -176,8 +189,8 @@ def compress(src, dst):
         run('ffmpeg', '-v', 'error', '-y', '-i', wav, '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart', dst)
 
 
-def write_pitch(out, cents, maybe):
-    (out / 'pitch.json').write_text(json.dumps({'hop': HOP, 'cents': cents, 'maybe': maybe}, separators=(',', ':')))
+def write_pitch(out, cents, maybe, level):
+    (out / 'pitch.json').write_text(json.dumps({'hop': HOP, 'cents': cents, 'maybe': maybe, 'level': level}, separators=(',', ':')))
 
 
 def main():
@@ -196,8 +209,8 @@ def main():
     if args.retrack:
         out = Path(args.retrack)
         voice = next(iter(sorted(out.glob('voice.*'))), out / 'voice.m4a')
-        cents, maybe, _ = track(decode(voice if voice.exists() else next(out.glob('audio.*'))))
-        write_pitch(out, cents, maybe)
+        cents, maybe, _, level = track(decode(voice if voice.exists() else next(out.glob('audio.*'))))
+        write_pitch(out, cents, maybe, level)
         return
     if not (args.source and args.artist and (args.raga or (args.film and args.title))):
         ap.error('a source and --artist are needed, with --raga, or --film and --title')
@@ -212,7 +225,7 @@ def main():
             audio = part
         voice = audio if args.no_separate else separate(audio, work)
         print('Tracking the pitch…', flush=True)
-        cents, maybe, seconds = track(decode(voice))
+        cents, maybe, seconds, level = track(decode(voice))
 
         sa = args.sa and NOTES.index(args.sa.replace('#', '♯'))
         key = None
@@ -231,7 +244,7 @@ def main():
         compress(audio, out / 'audio.m4a')
         if not args.no_separate:
             compress(voice, out / 'voice.m4a')
-        write_pitch(out, cents, maybe)
+        write_pitch(out, cents, maybe, level)
 
     index = LIB / 'index.json'
     items = json.loads(index.read_text()) if index.exists() else []

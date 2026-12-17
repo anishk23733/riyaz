@@ -196,6 +196,7 @@ const Rec = {
     this.hop = data.hop;
     this.cents = data.cents; // cents above A4 every `hop` seconds, null where no voice
     this.maybe = data.maybe || []; // where there is singing but the pitch is only a guess
+    this.level = data.level || null; // the voice's loudness, dB below its loud parts (-80 = silent)
     // the finder's reading of it: held notes (for Sa and labels) and phrases (split at pauses)
     this.an = this.analyse(data);
     this.notes = this.an.notes;
