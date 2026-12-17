@@ -28,6 +28,8 @@ Harmonium samples: a harmonium recorded at the Euterpea Studio, Yale University,
 For this app every semitone from C2 to D5 keeps about a second of its real attack, then a 3–3.6 s stretch of steady tone (its natural bellows movement kept) with a crossfaded loop chosen where both ends match; loudness-matched, its exact pitch measured from the loop so it can be retuned precisely, and saved as MP3 with a timing marker so the loop lands exactly in every browser (`tools/harmonium/`, files in `harmonium/`).
 The **bass reed** option (Settings) couples in the same key's reed an octave lower, a little quieter and a couple of cents apart, as on a 3-reed harmonium. **Room** (Settings, on by default) sends every instrument into a small room's reverberation (about 0.7 s, generated in the app); the dry sound is unchanged and has no added delay.
 
+**Silent switch (iPhone/iPad)**: web pages can't read the switch, and the default "Other apps' music: Keeps playing" lets the silent switch mute Riyaz. So the first time you touch the page on an iPhone or iPad, a one-time note says so, with a **Play on silent** button that switches to "Stops for Riyaz". Safari and the home-screen app keep separate settings, so each shows the note once.
+
 Tanpura: no recordings. Each pluck comes from a physical model of a tanpura string
 (`tools/tanpura/tanpura.c`): a stiff string in two planes of motion whose vertical motion strikes
 a gently curved bridge and rests on a cotton thread a few millimetres from its edge. That grazing

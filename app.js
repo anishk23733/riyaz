@@ -2042,6 +2042,37 @@ function renderPluckChips() {
 })();
 
 // =====================================================================
+// Silent switch note (iPhone/iPad)
+// Web pages can't read the silent switch. With "Keeps playing" (the default) the audio
+// session is 'ambient', which the silent switch mutes, so the first time sound starts we
+// show a one-time note with a button that switches to "Stops for Riyaz" ('playback').
+// =====================================================================
+(function silentNote() {
+  const ua = navigator.userAgent;
+  const isIPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const isIOS = isIPad || /iPhone|iPod/.test(ua);
+  if (!isIOS || S.silentNoteSeen) return;
+  const card = $('silentCard');
+  if (isIPad) $('silentDevice').textContent = 'iPad';
+  const done = () => { S.silentNoteSeen = true; save(); card.hidden = true; };
+  $('silentClose').onclick = done;
+  $('silentFix').onclick = () => {
+    S.mix = 'solo';
+    renderSettings();
+    if (!micOn()) setAudioSession('playback');
+    done();
+  };
+  const show = () => {
+    ['touchend', 'click'].forEach(t => window.removeEventListener(t, show));
+    if (S.mix === 'solo' || S.silentNoteSeen) return;
+    // one card at a time: the install card comes back next time the page opens
+    $('installCard').hidden = true;
+    card.hidden = false;
+  };
+  ['touchend', 'click'].forEach(t => window.addEventListener(t, show, { passive: true }));
+})();
+
+// =====================================================================
 // Start
 // =====================================================================
 // If the main copy of the settings was wiped but the backup survived, restore it.

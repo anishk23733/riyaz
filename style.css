@@ -596,6 +596,10 @@ button:focus:not(:focus-visible) { outline: none; }
 .install-text b { color: var(--text); font-size: 15px; }
 .install-text .share-ico { display: inline-block; vertical-align: -3px; margin: 0 2px; color: #4da3ff; }
 .btn.small { height: 36px; padding: 0 14px; font-size: 14px; flex: none; }
+.silent-card { align-items: flex-start; }
+.silent-ico { flex: none; color: var(--accent); margin-top: 2px; }
+.silent-card .install-text > span b { font-size: inherit; }
+.silent-btns { display: flex; flex-direction: column; gap: 6px; flex: none; }
 @keyframes rise { from { transform: translate(-50%, 20px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 
 /* ---------- phrase panel & now playing ---------- */
