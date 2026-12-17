@@ -1216,7 +1216,7 @@ button:focus:not(:focus-visible) { outline: none; }
   .rk-row, .rec.song .rec-keys[data-rows="3"] .rk-row { height: 36px; }
 }
 
-/* ---------- practise: phrase by phrase (drill.js) ---------- */
+/* ---------- practice: phrase by phrase (drill.js) ---------- */
 .rec-drill { display: none; }
 .rec.drill .rec-drill { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
 .rec.drill .rec-controls, .rec.drill .rec-lyrics, .rec.song.film.drill .rec-lyrics.song-only:not([hidden]) { display: none !important; }

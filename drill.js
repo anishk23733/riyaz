@@ -2,12 +2,12 @@
 /* global $, Rec, SongView, clamp, esc */
 
 // =====================================================================
-// Practise: a recording cut into phrases to learn one at a time. Listen to a phrase (slowed down
+// Practice: a recording cut into phrases to learn one at a time. Listen to a phrase (slowed down
 // if you like), the recording stops, and it's your turn to sing it back; then again, or the next.
 // Phrases come from the singer's breaths in the pitch data. A lyric line is split at its pauses,
 // and where the line has commas its longest pauses are taken as the commas, so each part gets its
-// own words ("Kaahe khafa aise," / "chulbul se bulbul"). Singing with no words (an aalap) is split
-// the same way and labelled with its sargam. Each phrase runs from where the voice starts to where
+// own words ("Kaahe khafa aise," / "chulbul se bulbul"). Singing with no words is split the same
+// way, and at its resting notes, and called aalap. Each phrase runs from where the voice starts to where
 // it really stops, however long that is.
 // =====================================================================
 const Drill = {
@@ -88,9 +88,9 @@ const Drill = {
       const parts = words ? words.split(/(?<=[,;!?])\s+/).filter(Boolean) : [];
       let pieces = this.split(g.runs, parts.length > 1 ? parts.length : 0);
       if (!words) pieces = pieces.flatMap(p => this.cut(p));
-      const texts = words ? (pieces.length === parts.length ? parts : this.share(words, pieces)) : pieces.map(() => '');
-      const group = { title: words || (g.title.trim().replace(/^\(|\)$/g, '') || (lines.length ? 'Singing' : 'Phrases')) + (words ? '' : ` ${++wordless}`),
-        meaning: g.meaning, words: !!words, chunks: [] };
+      // singing with no words is called aalap; its notes aren't shown, as the note reading isn't good enough yet
+      const texts = words ? (pieces.length === parts.length ? parts : this.share(words, pieces)) : pieces.map((p, i) => `Aalap ${i + 1}`);
+      const group = { title: words || `Aalap${++wordless > 1 ? ` ${wordless}` : ''}`, meaning: g.meaning, words: !!words, chunks: [] };
       pieces.forEach((p, i) => {
         group.chunks.push(this.chunks.length);
         this.chunks.push({ start: Math.max(0, p[0][0] - 0.12), end: p[p.length - 1][1] + 0.25, text: texts[i], group: this.groups.length });
@@ -204,9 +204,8 @@ const Drill = {
         const c = this.chunks[ci], b = document.createElement('button');
         b.className = 'dr-chunk';
         b.dataset.i = ci;
-        const sg = SongView.sargam({ t: c.start, end: c.end });
-        b.innerHTML = (c.text ? `<span class="dr-words">${esc(c.text)}</span>` : '') +
-          (!c.text || sargam ? `<span class="dr-sg">${esc(sg || '…')}</span>` : '') +
+        const sg = g.words && sargam ? SongView.sargam({ t: c.start, end: c.end }) : '';
+        b.innerHTML = `<span class="dr-words">${esc(c.text)}</span>` + (sg ? `<span class="dr-sg">${esc(sg)}</span>` : '') +
           `<span class="dr-len">${(c.end - c.start).toFixed(1)} s</span>`;
         if (alone && g.meaning) b.insertAdjacentHTML('beforeend', `<span class="dr-meaning" lang="en">${esc(g.meaning)}</span>`);
         b.onclick = () => this.pick(ci, ci, true);
@@ -217,7 +216,7 @@ const Drill = {
       list.append(box);
       g.el = box;
     });
-    if (!this.chunks.length) list.innerHTML = '<p class="dr-empty">No singing found to practise in this one.</p>';
+    if (!this.chunks.length) list.innerHTML = '<p class="dr-empty">No singing found to practice in this one.</p>';
     this.show();
   },
 
