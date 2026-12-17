@@ -829,6 +829,7 @@ const Tanpura = {
 // =====================================================================
 const stage = $('stage'), track = $('track'), minimap = $('minimap'), mmWindow = $('mmWindow');
 let pads = [], step = 90, scrollX = 0, info = null;
+const portraitMQ = matchMedia('(orientation: portrait)');
 
 // Swaras that share a name (r/R, g/G, m/M, d/D, n/N). If a raga uses both forms, they share
 // one split pad: the higher form (R G M D N) on top, the lower form (r g m d n) below.
@@ -887,7 +888,6 @@ function buildPads() {
     minimap.insertBefore(t, mmWindow);
     p.tick = t;
   }
-  for (const l of $('mmLabels').children) l.style.width = (cols.length * 12) + 'px';
   $('mmLabels').style.paddingLeft = '3px';
 
   layout();
@@ -897,13 +897,20 @@ function buildPads() {
 
 // Every pad is the same width whatever the raga: about a fingertip and a half (72–96px,
 // set by the screen, not by how many swaras the raga has). A raga with fewer swaras
-// shows more pads on screen instead of wider ones.
-const PAD_MIN = 72, PAD_MAX = 96;
+// shows more pads on screen instead of wider ones. Upright the screen is narrow and the pads
+// tall, so they're a fingertip wide (52px and up) to keep seven or so in view.
+const PAD_MIN = 72, PAD_MAX = 96, PAD_MIN_UPRIGHT = 52;
+let mm = 12; // the minimap's width per pad, smaller where the navbar is narrow
 function layout() {
-  const W = stage.clientWidth;
-  step = clamp(W / 9, PAD_MIN, PAD_MAX);
+  const W = stage.clientWidth, upright = portraitMQ.matches;
+  step = upright ? clamp(W / 7, PAD_MIN_UPRIGHT, PAD_MAX) : clamp(W / 9, PAD_MIN, PAD_MAX);
   pads.forEach((p, i) => { p.el.style.left = (i * step + 3) + 'px'; p.el.style.width = (step - 6) + 'px'; });
   track.style.width = pads.length * step + 'px';
+  // the minimap fits between the two arrows (56px each, 14px gaps, its own 3px padding)
+  const room = document.querySelector('.navbar').clientWidth - 2 * 56 - 2 * 14 - 6;
+  mm = clamp(Math.floor(room / Math.max(1, pads.length)), 5, 12);
+  minimap.style.setProperty('--mm', mm + 'px');
+  for (const l of $('mmLabels').children) l.style.width = (info.colsPerOctave * mm) + 'px';
   clampScroll();
   applyScroll(false);
 }
@@ -931,8 +938,8 @@ function applyScroll(anim) {
   mmWindow.classList.toggle('instant', !anim);
   track.style.transform = `translate3d(${-scrollX}px,0,0)`;
   const first = Math.max(0, scrollX / step), count = Math.min(pads.length, stage.clientWidth / step);
-  mmWindow.style.left = (first * 12 + 1) + 'px';
-  mmWindow.style.width = (count * 12 + 2) + 'px';
+  mmWindow.style.left = (first * mm + 1) + 'px';
+  mmWindow.style.width = (count * mm + 2) + 'px';
   pads.forEach((p, i) => p.tick.classList.toggle('in', i + 1 > first && i < first + count));
   $('navLeft').disabled = scrollX <= minScroll() + 1;
   $('navRight').disabled = scrollX >= maxScroll() - 1;
@@ -1019,8 +1026,7 @@ function showHeld(tch, el) {
 }
 
 // ---------- gestures ----------
-// The app only runs in landscape (portrait shows a "turn your phone" screen).
-const portraitMQ = matchMedia('(orientation: portrait)');
+// The pads run left to right whichever way the phone is held.
 const ax = e => e.clientX;   // along the pads
 const ay = e => e.clientY;   // across the pads
 const startOf = el => el.getBoundingClientRect().left;
@@ -1328,7 +1334,7 @@ $('navRight').onclick = () => slideBy(4);
 
 // Minimap: tap or drag to jump
 function minimapJump(e, anim) {
-  const idx = (ax(e) - startOf(minimap) - 3) / 12;
+  const idx = (ax(e) - startOf(minimap) - 3) / mm;
   scrollX = (idx - stage.clientWidth / step / 2) * step;
   clampScroll();
   applyScroll(anim);

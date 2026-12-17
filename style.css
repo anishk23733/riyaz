@@ -55,35 +55,6 @@ button { cursor: pointer; touch-action: manipulation; }
 
 #root { position: fixed; inset: 0; overflow: hidden; }
 
-/* Portrait: hide the app and ask to turn the phone sideways. */
-#rotate { display: none; }
-@media (orientation: portrait) {
-  #root { visibility: hidden; }
-  #rotate {
-    position: fixed;
-    inset: 0;
-    z-index: 100;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 18px;
-    padding: 32px;
-    text-align: center;
-    background: var(--bg);
-    color: var(--text);
-  }
-  #rotate .phone { animation: turn 2.4s ease-in-out infinite; }
-  #rotate h2 { margin: 0; font-size: 22px; }
-  #rotate p { margin: 0; max-width: 280px; color: var(--muted); font-size: 14px; line-height: 1.45; }
-}
-@keyframes turn {
-  0%, 20% { transform: rotate(0deg); }
-  50%, 80% { transform: rotate(-90deg); }
-  100% { transform: rotate(0deg); }
-}
-@media (prefers-reduced-motion: reduce) { #rotate .phone { animation: none; transform: rotate(-90deg); } }
-
 #app {
   height: 100%;
   display: flex;
@@ -256,7 +227,7 @@ button:focus:not(:focus-visible) { outline: none; }
   touch-action: none;
   cursor: pointer;
 }
-#minimap .tick { width: 10px; height: 14px; border-radius: 2px; background: var(--line-2); }
+#minimap .tick { width: calc(var(--mm, 12px) - 2px); height: 14px; border-radius: 2px; background: var(--line-2); }
 #minimap .tick.in { background: #6a6a70; }
 #minimap .tick.sa { background: var(--sa-bg); border: 1.5px solid var(--accent); border-radius: 3px; }
 #mmWindow {
@@ -557,8 +528,8 @@ button:focus:not(:focus-visible) { outline: none; }
 .balance::-moz-range-thumb { width: 26px; height: 26px; border: none; border-radius: 13px; background: #f4f1ea; }
 .balance-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: -4px; }
 
-/* ---------- narrow / portrait ---------- */
-@media (orientation: landscape) and (max-width: 700px) {
+/* ---------- narrow ---------- */
+@media (max-width: 700px) {
   #tree { width: 44%; }
   .browser-body { flex-direction: column; }
   #tree { width: auto; max-height: 45%; border-right: none; border-bottom: 1px solid #26262b; }
@@ -579,7 +550,7 @@ button:focus:not(:focus-visible) { outline: none; }
   left: 50%;
   bottom: calc(14px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  z-index: 200; /* above the "turn your phone" screen too */
+  z-index: 200; /* above everything, Recordings included */
   width: min(560px, calc(100vw - 24px));
   display: flex;
   align-items: center;
@@ -856,7 +827,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .lib-lay { height: 44px; border-radius: 22px; }
 .lib-lay button { padding: 0 14px; min-width: 46px; }
 
-@media (orientation: landscape) and (max-width: 700px) {
+@media (max-width: 700px) {
   .lib-side { width: auto; max-height: 45%; border-right: none; border-bottom: 1px solid #26262b; }
   .lib-pill span { display: none; }
 }
@@ -942,7 +913,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .lib-notation .tok.mine { color: var(--muted); text-decoration: underline dotted; text-underline-offset: 4px; }
 .pr-actions { flex-wrap: wrap; }
 
-@media (orientation: landscape) and (max-width: 700px) {
+@media (max-width: 700px) {
   .pr-side { max-height: 38%; }
   #prGraph { height: clamp(110px, 40vh, 200px); }
   .pr-scale button { max-width: 96px; }
@@ -1133,11 +1104,9 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec-search { flex: 1; min-width: 0; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
 .rec-row[hidden], .rec-raga[hidden] { display: none; }
 
-/* ---------- a film song with the phone upright (songview.js) ---------- */
+/* ---------- a recording with the phone upright (songview.js); lyrics for film songs ---------- */
 .song-only { display: none !important; }
-body.upright #rotate { display: none; }
-#rotate .sn-btn { height: 40px; padding: 0 18px; border-radius: 20px; margin-top: 8px; }
-.rec.song .song-only:not([hidden]) { display: flex !important; }
+.rec.song.film .song-only:not([hidden]) { display: flex !important; }
 .rec.song #recLyBack[hidden] { display: none !important; }
 @media (orientation: portrait) {
   .rec { padding-top: calc(env(safe-area-inset-top) + 8px); } /* the bottom keeps the usual, smaller margin */
@@ -1157,6 +1126,7 @@ body.upright #rotate { display: none; }
 .rec.song .rec-tools .sn-btn { height: 32px; border-radius: 16px; white-space: nowrap; align-items: center; justify-content: center; }
 .rec.song #recSargam.sel, .rec.song #recLine.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 .rec.song .rec-stage { flex: 0 0 clamp(150px, 29vh, 300px); order: 1; }
+.rec.song:not(.film) .rec-stage { flex: 1 1 auto; } /* no lyrics: the graph takes their room */
 .rec.song .rec-keys { order: 2; }
 .rec.song .rec-lyrics { order: 3; }
 .rec.song .rec-over { order: 4; }
@@ -1183,3 +1153,38 @@ body.upright #rotate { display: none; }
 .rec.song .rec-controls #recNext { order: -3; }
 .rec.song .rec-controls #recLine { order: -2; align-items: center; }
 .rec.song .rec-controls #recInfo { order: -1; flex: none; }
+
+/* ---------- the phone upright: the rest of the app ---------- */
+@media (orientation: portrait) {
+  /* top bar in two rows: raga and the icons, then the three instruments across the width */
+  .topbar {
+    height: auto;
+    padding: 8px 12px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "raga right" "center center";
+    row-gap: 8px;
+  }
+  .raga-chip { grid-area: raga; }
+  .topbar-right { grid-area: right; }
+  .center-btns { grid-area: center; }
+  .center-btns > button { flex: 1 1 0; min-width: 0; justify-content: center; }
+  .center-btns > .tabla-btn { flex-grow: 1.4; }
+  .topbar .tanpura-btn span { display: inline; }
+  #stage { margin-top: 10px; }
+  .pad .tag { max-width: calc(100% - 6px); padding: 3px 4px; font-size: 8.5px; letter-spacing: 0; overflow-wrap: anywhere; }
+  .phrase-panel { top: calc(112px + env(safe-area-inset-top)); max-height: calc(100% - 190px); }
+
+  /* sing: the controls on one row, the phrases you sang on their own row beneath */
+  .sing-notes { height: auto; flex-wrap: wrap; row-gap: 6px; padding: 2px 10px 4px; }
+  .sing-notes .sn-list { order: 10; flex-basis: 100%; height: 30px; }
+  .sr-sw { font-size: 44px; }
+  .kb-controls { flex-wrap: wrap; row-gap: 6px; }
+  .kb-read { flex-basis: 100%; order: 10; text-align: left; }
+  .fp-body { flex-direction: column; }
+  .fp-left { flex: 0 0 38%; border-right: none; border-bottom: 1px solid #26262b; }
+
+  /* sheets: search on its own row; buttons wrap rather than run off the edge */
+  .sheet-head { padding: 6px 12px; row-gap: 6px; }
+  .sheet-head .search { flex: 1 1 100%; width: auto; }
+  .detail-actions { flex-wrap: wrap; }
+}

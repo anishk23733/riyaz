@@ -2,7 +2,7 @@
 /* global Romanize, $, S, clamp, swaraText, LETTERS, RF, Rec */
 
 // =====================================================================
-// A film song with the phone upright: the pitch graph, two rows of pads and the lyrics, which keep
+// A recording with the phone upright: the pitch graph, rows of pads and, for a film song, the lyrics, which keep
 // pace with the song and jump to a line when tapped. The words and their meanings are in the song's
 // file in lyrics/, and a copy is kept on the phone. A song with no file gets its words from the
 // lrclib.net entry the library names, moved by a shift in seconds ("lrc").
@@ -11,12 +11,11 @@ const SongView = {
   portrait: matchMedia('(orientation: portrait)'),
   lines: [], id: null, cur: -2, free: false, placed: false, line: null, // the line being looped
 
-  // Upright layout is for film songs (and the list they're picked from); the rest needs landscape.
-  get on() { return this.portrait.matches && !$('recView').hidden && !!Rec.item && Rec.item.kind === 'film'; },
+  // Upright, any recording gets this layout; the lyrics and their tools are for film songs only.
+  get on() { return this.portrait.matches && !$('recView').hidden && !!Rec.item; },
   sync() {
-    const open = !$('recView').hidden && (!Rec.item || Rec.item.kind === 'film');
-    document.body.classList.toggle('upright', this.portrait.matches && open);
     $('recView').classList.toggle('song', this.on);
+    $('recView').classList.toggle('film', !!Rec.item && Rec.item.kind === 'film');
   },
 
   // A recording has just been loaded.
@@ -293,5 +292,3 @@ $('recSargam').onclick = () => {
   $('recSargam').setAttribute('aria-pressed', on);
   SongView.follow(true);
 };
-// From the "turn your phone" screen, film songs can be opened as they are.
-$('rotateSongs').onclick = () => { S.recTab = 'film'; Rec.open(); };
