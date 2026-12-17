@@ -1215,3 +1215,47 @@ button:focus:not(:focus-visible) { outline: none; }
   .rec.song.film .rec-stage { flex-basis: clamp(110px, 20vh, 300px); }
   .rk-row, .rec.song .rec-keys[data-rows="3"] .rk-row { height: 36px; }
 }
+
+/* ---------- practise: phrase by phrase (drill.js) ---------- */
+.rec-drill { display: none; }
+.rec.drill .rec-drill { display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.rec.drill .rec-controls, .rec.drill .rec-lyrics, .rec.song.film.drill .rec-lyrics.song-only:not([hidden]) { display: none !important; }
+.rec.song .rec-drill { order: 3; flex: 1; }
+/* sideways: the graph and pads on the left, the phrases beside them */
+.rec.drill:not(.song) .rec-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 40%);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "over drill" "stage drill" "keys drill";
+  gap: 6px 10px;
+}
+.rec.drill:not(.song) .rec-over { grid-area: over; }
+.rec.drill:not(.song) .rec-stage { grid-area: stage; }
+.rec.drill:not(.song) .rec-keys { grid-area: keys; }
+.rec.drill:not(.song) .rec-drill { grid-area: drill; }
+#recDrillBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
+.dr-bar { flex: none; display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; }
+.dr-bar::-webkit-scrollbar { display: none; }
+.dr-bar .sn-btn { flex: none; height: 34px; border-radius: 17px; padding: 0 12px; white-space: nowrap; }
+.dr-bar .sn-btn:disabled { opacity: .4; }
+.dr-bar #drPlay { min-width: 76px; }
+.dr-bar #drLess, .dr-bar #drMore { width: 36px; padding: 0; font-size: 17px; }
+.dr-row { flex: none; display: flex; align-items: center; gap: 10px; }
+.dr-then { flex: none; }
+.dr-turn { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 18px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.dr-turn.on { color: #4fd66b; font-weight: 600; }
+.dr-meter { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-3); overflow: hidden; }
+#drFill { display: block; width: 0; height: 100%; background: #4fd66b; }
+.dr-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
+.dr-group { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.dr-line { padding: 2px; border: 0; background: none; text-align: left; font-size: 15px; font-weight: 700; color: var(--text); }
+.dr-group.wordless .dr-line { font-size: 13px; color: var(--muted); }
+.dr-meaning { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--muted); }
+.dr-chunks { display: flex; flex-wrap: wrap; gap: 6px; }
+.dr-chunk { max-width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 11px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); text-align: left; }
+.dr-chunk.sel { border-color: var(--accent); background: var(--sa-bg); }
+.dr-chunk.playing { border-color: #4fd66b; box-shadow: 0 0 0 1px #4fd66b; }
+.dr-words { font-size: 15px; font-weight: 600; }
+.dr-sg { font-size: 13px; color: var(--accent); letter-spacing: .02em; overflow-wrap: anywhere; }
+.dr-len { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.dr-empty { margin: 8px 2px; font-size: 14px; color: var(--muted); }

@@ -378,6 +378,7 @@
       <button id="recBack" class="sn-btn">Back</button>
       <div class="rec-title"><b id="recName">Recordings</b><span id="recSub"></span></div>
       <div id="recTools" class="rec-tools" hidden>
+        <button id="recDrillBtn" class="sn-btn" aria-pressed="false" title="Learn it phrase by phrase: listen, then sing it back">Practise</button>
         <button id="recTop" class="sn-btn" title="Go to the highest note"></button>
         <span class="rec-sa"><button id="recSaDown" class="sn-btn" aria-label="Play a semitone lower">‹</button><span>Sa <b id="recSa"></b> <em id="recShift"></em></span><button id="recSaUp" class="sn-btn" aria-label="Play a semitone higher">›</button></span>
         <div id="recTrack" class="seg small-seg sn-axis"><button data-track="audio">Full</button><button data-track="voice">Voice</button></div>
@@ -394,6 +395,21 @@
       <div id="recLyrics" class="rec-lyrics song-only">
         <div id="recLyScroll" class="ly-scroll"><ol id="recLyList"></ol></div>
         <button id="recLyBack" class="sn-btn ly-back" hidden>Back to current line</button>
+      </div>
+      <!-- Practise: phrase by phrase, listen then sing back (drill.js) -->
+      <div id="recDrill" class="rec-drill">
+        <div class="dr-bar">
+          <button id="drPrev" class="sn-btn" aria-label="Previous phrase">⏮</button>
+          <button id="drPlay" class="sn-btn rec-play">Listen</button>
+          <button id="drNext" class="sn-btn" aria-label="Next phrase">⏭</button>
+          <button id="drLess" class="sn-btn" aria-label="One phrase fewer">−</button>
+          <button id="drMore" class="sn-btn" aria-label="Take in the next phrase too">+</button>
+        </div>
+        <div class="dr-row">
+          <div id="drTurn" class="dr-turn" role="status"><span id="drMsg"></span><span class="dr-meter" aria-hidden="true"><span id="drFill"></span></span></div>
+          <div class="seg small-seg sn-axis dr-then" role="group" aria-label="After your turn"><button data-then="wait">Wait</button><button data-then="again">Repeat</button><button data-then="next">Go on</button></div>
+        </div>
+        <div id="drList" class="dr-list"></div>
       </div>
       <div class="rec-controls">
         <button id="recPrev" class="sn-btn" aria-label="Previous phrase">⏮</button>
@@ -424,6 +440,7 @@
   <script src="recordings.js"></script>
   <script src="romanize.js"></script>
   <script src="songview.js"></script>
+  <script src="drill.js"></script>
   <script src="phrases.js"></script>
   <script src="library.js"></script>
   <script src="exercises.js"></script>

@@ -1,5 +1,5 @@
 'use strict';
-/* global SongView, $, S, save, THAATS, buildPads, changedTuning, updateHeader, esc, clamp, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
+/* global SongView, Drill, $, S, save, THAATS, buildPads, changedTuning, updateHeader, esc, clamp, swaraText, unlock, harmoniumVoice, LETTERS, NOTE_NAMES, ALL_RAGAS, RF, Finder, Sing, releaseAll, stopPhrase */
 
 // Keeps the phone's screen on while a recording plays, as a video app does. The phone drops the
 // lock itself when the app is hidden, so it's asked for again on coming back.
@@ -224,6 +224,7 @@ const Rec = {
     this.ui();
     this.buildKeys();
     this.drawOverview();
+    Drill.reset();
     cancelAnimationFrame(this.raf);
     const tick = () => { this.raf = requestAnimationFrame(tick); this.frame(); };
     tick();
@@ -465,6 +466,7 @@ const Rec = {
 
   frame() {
     const a = this.audio;
+    Drill.tick();
     // loop the phrase
     if (this.loop && !a.paused && this.a != null && this.b != null && this.now >= this.b) { a.currentTime = this.a; this.loops++; }
     Awake.set(!a.paused);

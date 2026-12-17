@@ -1,5 +1,5 @@
 'use strict';
-/* global Romanize, $, S, clamp, swaraText, LETTERS, RF, Rec */
+/* global Drill, Romanize, $, S, clamp, swaraText, LETTERS, RF, Rec */
 
 // =====================================================================
 // A recording with the phone upright: the pitch graph, rows of pads and, for a film song, the lyrics, which keep
@@ -191,6 +191,7 @@ const SongView = {
     });
     this.cur = -2;
     this.placed = false;
+    Drill.reset(); // the phrases now have words
   },
 
   // The line at `t`: the last one to have started.
@@ -290,5 +291,6 @@ $('recSargam').onclick = () => {
   const on = $('recView').classList.toggle('sargam');
   $('recSargam').classList.toggle('sel', on);
   $('recSargam').setAttribute('aria-pressed', on);
+  Drill.refresh();
   SongView.follow(true);
 };
