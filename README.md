@@ -6,7 +6,7 @@ Open it at **https://anishk23733.github.io/riyaz/** — on iPhone, open in Safar
 
 ## What's in it
 
-Every screen works with the phone held either way. Upright, the pads are a little narrower (about seven in view) and the top bar takes two rows.
+Every screen works with the phone held either way. Upright, the pads stand in three rows, taar on top, madhya in the middle and mandra at the bottom, each from Sa to the next Sa, so the whole range is on screen with no scrolling (a slide stays in the row it started in), and the top bar takes two rows.
 
 - **Pads** show only the chosen raga's swaras, from mandra to taar (plus an octave). Ragas that use both forms of a swara (m/M, n/N…) get a split pad: higher form on top.
 - **Swara on the pad** (Settings): **Zig-zag** (S, M, P at the top; R, G, D, N at the bottom) or **By pitch**: S and P halfway down, the higher form of each other swara (R, G, tivra M, D, N) a quarter down and the lower form (komal r, g, d, n, shuddha m) three quarters down, where a split pad's halves are centred. Free play keeps the zig-zag.

@@ -885,6 +885,15 @@ function buildPads() {
     track.appendChild(el);
     p.el = el;
   }
+  // Upright the pads stand in three rows, one octave each from Sa to the next Sa, so madhya Sa and
+  // taar Sa show twice: at the end of the row below and the start of the row above. The second copy
+  // lights up with the first.
+  for (let k = 1; k <= 2; k++) {
+    const p = pads[k * info.colsPerOctave], twin = p.el.cloneNode(true);
+    twin.classList.add('twin');
+    track.appendChild(twin);
+    p.el._twin = twin;
+  }
 
   // minimap: one tick per pad column
   minimap.querySelectorAll('.tick').forEach(t => t.remove());
@@ -903,16 +912,41 @@ function buildPads() {
 
 // Every pad is the same width whatever the raga: about a fingertip and a half (72–96px,
 // set by the screen, not by how many swaras the raga has). A raga with fewer swaras
-// shows more pads on screen instead of wider ones. Upright the screen is narrow and the pads
-// tall, so they're a fingertip wide (52px and up) to keep seven or so in view.
-const PAD_MIN = 72, PAD_MAX = 96, PAD_MIN_UPRIGHT = 52;
+// shows more pads on screen instead of wider ones. Upright there is no strip: each octave gets a
+// row of its own, as wide as the screen allows.
+const PAD_MIN = 72, PAD_MAX = 96, ROW_GAP = 10;
 let mm = 12; // the minimap's width per pad, smaller where the navbar is narrow
+// Upright: three rows (taar, madhya, mandra from the top), each Sa to Sa, the whole range on screen.
+let rows = null; // { left, top: [row tops, mandra first], height }
 function layout() {
-  const W = stage.clientWidth, upright = portraitMQ.matches;
-  step = upright ? clamp(W / 7, PAD_MIN_UPRIGHT, PAD_MAX) : clamp(W / 9, PAD_MIN, PAD_MAX);
-  pads.forEach((p, i) => { p.el.style.left = (i * step + 3) + 'px'; p.el.style.width = (step - 6) + 'px'; });
-  track.style.width = pads.length * step + 'px';
+  rows = portraitMQ.matches ? {} : null;
+  document.body.classList.toggle('rows', !!rows); // first: it hides the scroll bar, so the stage grows
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const place = (el, left, top, height) => {
+    el.style.left = (left + 3) + 'px'; el.style.width = (step - 6) + 'px';
+    el.style.top = top == null ? '' : top + 'px';
+    el.style.bottom = top == null ? '' : 'auto';
+    el.style.height = height == null ? '' : height + 'px';
+  };
+  if (rows) {
+    const cols = info.colsPerOctave;
+    step = Math.min(W / (cols + 1), PAD_MAX);
+    rows.left = (W - (cols + 1) * step) / 2;
+    rows.height = (H - 2 * ROW_GAP) / 3;
+    rows.top = [0, 1, 2].map(r => (2 - r) * (rows.height + ROW_GAP));
+    pads.forEach((p, i) => {
+      const r = Math.min(2, Math.floor(i / cols));
+      place(p.el, rows.left + (i - r * cols) * step, rows.top[r], rows.height);
+      if (p.el._twin) place(p.el._twin, rows.left + cols * step, rows.top[r - 1], rows.height);
+    });
+    track.style.width = W + 'px';
+  } else {
+    step = clamp(W / 9, PAD_MIN, PAD_MAX);
+    pads.forEach((p, i) => place(p.el, i * step, null, null));
+    track.style.width = pads.length * step + 'px';
+  }
   track.classList.toggle('narrow', step < 80);
+  track.classList.toggle('tiny', step < 46);
   // the minimap fits between the two arrows (56px each, 14px gaps, its own 3px padding)
   const room = document.querySelector('.navbar').clientWidth - 2 * 56 - 2 * 14 - 6;
   mm = clamp(Math.floor(room / Math.max(1, pads.length)), 5, 12);
@@ -922,8 +956,8 @@ function layout() {
   applyScroll(false);
 }
 // If every pad fits on screen, the strip sits in the middle and doesn't scroll.
-const fitsAll = () => pads.length * step <= stage.clientWidth;
-const minScroll = () => fitsAll() ? (pads.length * step - stage.clientWidth) / 2 : 0;
+const fitsAll = () => !!rows || pads.length * step <= stage.clientWidth;
+const minScroll = () => rows ? 0 : fitsAll() ? (pads.length * step - stage.clientWidth) / 2 : 0;
 const maxScroll = () => fitsAll() ? minScroll() : pads.length * step - stage.clientWidth;
 const clampScroll = () => { scrollX = clamp(scrollX, minScroll(), maxScroll()); };
 // Scroll positions snap so the screen's two edges cut the outermost pads equally.
@@ -1026,10 +1060,10 @@ function showHeld(tch, el) {
   if (tch.heldEl) {
     const n = (heldCount.get(tch.heldEl) || 1) - 1;
     heldCount.set(tch.heldEl, n);
-    if (n <= 0) tch.heldEl.classList.remove('on');
+    if (n <= 0) { tch.heldEl.classList.remove('on'); tch.heldEl._twin?.classList.remove('on'); }
   }
   tch.heldEl = el;
-  if (el) { heldCount.set(el, (heldCount.get(el) || 0) + 1); el.classList.add('on'); }
+  if (el) { heldCount.set(el, (heldCount.get(el) || 0) + 1); el.classList.add('on'); el._twin?.classList.add('on'); }
 }
 
 // ---------- gestures ----------
@@ -1040,6 +1074,17 @@ const startOf = el => el.getBoundingClientRect().left;
 // 0 = top of the pads, 1 = bottom (in app space)
 function yFrac(e, rect) {
   return (e.clientY - rect.top) / rect.height;
+}
+// Where a finger is along the pads, as a pad index with its fraction. Upright, a finger keeps the row
+// it landed in (tch.row), so sliding stays within that octave; past its ends it holds the end pad.
+function along(e, tch) {
+  if (!rows) return (ax(e) - stageLeft + scrollX) / step;
+  const cols = info.colsPerOctave, x = (ax(e) - stageLeft - rows.left) / step;
+  return tch.row * cols + clamp(x, 0, cols + 0.999);
+}
+function rowAt(e) {
+  const y = e.clientY - stage.getBoundingClientRect().top;
+  return clamp(2 - Math.floor((y + ROW_GAP / 2) / (rows.height + ROW_GAP)), 0, 2);
 }
 function updateYHalf(tch, e) {
   const f = yFrac(e, tch.rect);
@@ -1055,13 +1100,19 @@ let scrolling = null, stageLeft = 0;
 stage.addEventListener('pointerdown', e => {
   e.preventDefault();
   stageLeft = startOf(stage);
-  const p = (ax(e) - stageLeft + scrollX) / step;
+  const row = rows ? rowAt(e) : 0, sr = stage.getBoundingClientRect();
+  if (rows) {
+    const x = (ax(e) - stageLeft - rows.left) / step;
+    if (x < 0 || x >= info.colsPerOctave + 1) return; // beside the rows
+  }
+  const p = along(e, { row });
   if (p < 0 || p >= pads.length) return; // the empty space beside a strip that fits on screen
   unlock();
   if (phrasePlayer) stopPhrase(); // playing yourself takes over from a phrase
   const tch = {
     id: e.pointerId, x0: ax(e), y0: ay(e), x: ax(e), y: ay(e), t0: performance.now(),
-    voice: null, idx: -1, rect: stage.getBoundingClientRect(), yHalf: 'hi', dir: 0, lastRaw: p,
+    voice: null, idx: -1, row, yHalf: 'hi', dir: 0, lastRaw: p,
+    rect: rows ? { top: sr.top + rows.top[row], height: rows.height } : sr,
     choice: null, choiceIdx: -1, heldEl: null,
   };
   updateYHalf(tch, e);
@@ -1143,7 +1194,7 @@ window.addEventListener('pointermove', e => {
   }
 
   // Detect a two-finger swipe: two touches that started close in time and both move the same way.
-  if (touches.size === 2) {
+  if (touches.size === 2 && !rows) {
     const [a, b] = [...touches.values()];
     const dxa = a.x - a.x0, dxb = b.x - b.x0;
     const together = Math.abs(a.t0 - b.t0) < 180;
@@ -1158,7 +1209,7 @@ window.addEventListener('pointermove', e => {
   if (tch.puller) {
     // sliding the pulling finger keeps pulling the held note along with it
     if (!tch.host || !tch.host.voice) return;
-    const r = (ax(e) - stageLeft + scrollX) / step;
+    const r = along(e, tch);
     updateYHalf(tch, e);
     const i = padAt(r, tch.idx), o = variantOf(i, tch);
     if (i === tch.idx && o === tch.off) return;
@@ -1170,7 +1221,7 @@ window.addEventListener('pointermove', e => {
   }
   if (!tch.voice) return;
   if (tch.pulls && tch.pulls.length) return; // while being pulled, the held finger's wobble is ignored
-  const raw = (ax(e) - stageLeft + scrollX) / step;
+  const raw = along(e, tch);
   if (Math.abs(raw - tch.lastRaw) > 0.03) { tch.dir = Math.sign(raw - tch.lastRaw); tch.lastRaw = raw; }
   const prevHalf = tch.yHalf;
   updateYHalf(tch, e);

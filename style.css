@@ -1267,3 +1267,19 @@ button:focus:not(:focus-visible) { outline: none; }
 .dr-sg { font-size: 13px; color: var(--accent); letter-spacing: .02em; overflow-wrap: anywhere; }
 .dr-len { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .dr-empty { margin: 8px 2px; font-size: 14px; color: var(--muted); }
+
+/* Upright: the pads stand in three rows (app.js layout), the whole range on screen, so the scroll
+   bar goes unless it's showing what's playing or the singing readout. */
+.pad.twin { display: none; }
+body.rows .pad.twin { display: flex; }
+body.rows .navbar:not(.np):not(.sing) { display: none; }
+body.rows .pad { padding-top: 14px; gap: 4px; }
+body.rows .pad.down { padding: 0 0 14px; }
+body.rows .pad .sw { font-size: 30px; }
+body.rows .pad.split { padding: 0; gap: 4px; }
+body.rows .pad.split .half { padding-top: 8px; gap: 3px; }
+body.rows .pad.split .half.lo { padding: 0 0 8px; }
+body.rows .pad.split .half .sw { font-size: 24px; }
+body.rows .pad.split .half .tag { display: none; }
+#track.tiny .pad .tag { display: none; }
+body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + env(safe-area-inset-bottom)); }
