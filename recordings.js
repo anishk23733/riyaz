@@ -532,6 +532,7 @@ const Rec = {
     $('recLoop').classList.toggle('sel', this.loop);
     $('recFrom').disabled = this.a == null;
     $('recClearAB').hidden = this.a == null;
+    if (typeof SingOver !== 'undefined') SingOver.ui();
   },
 
   frame() {

@@ -9,6 +9,7 @@ const SingOver = {
   on: false, stream: null, src: null, an: null, sink: null, data: null, ctxRef: null,
   floor: 0.003, raw: [], winSec: 0.043, lastI: null, lastV: null, ref: null,
   setTrack: null, prevTrack: null, trusted: false, // trusted: you said your headphones are on
+  sung: false, // there's some of your voice on this song, to clear
 
   async start() {
     const md = navigator.mediaDevices;
@@ -94,10 +95,24 @@ const SingOver = {
   ui() {
     $('recSingBtn').classList.toggle('sel', this.on);
     $('recSingBtn').setAttribute('aria-pressed', this.on);
+    $('recSingClear').hidden = !this.sung;
+    const part = Rec.a != null && Rec.b != null;
+    $('recSingClear').title = part ? 'Clear your voice between the Start and End marks' : 'Clear your voice from the whole song';
+  },
+  // Clear what you sang: between the Start and End marks if both are set, else all of it.
+  clear() {
+    const m = Rec.mine;
+    if (!m) return;
+    const part = Rec.a != null && Rec.b != null;
+    const i0 = part ? Math.max(0, Math.floor(Rec.a / Rec.hop)) : 0, i1 = part ? Math.min(m.length, Math.ceil(Rec.b / Rec.hop) + 1) : m.length;
+    m.fill(null, i0, i1);
+    this.lastI = null;
+    this.sung = m.some(v => v != null);
+    this.ui();
   },
 
   // A new recording: nothing sung over it yet.
-  reset() { Rec.mine = new Array(Rec.cents.length).fill(null); this.lastI = null; this.ref = null; },
+  reset() { Rec.mine = new Array(Rec.cents.length).fill(null); this.lastI = null; this.ref = null; this.sung = false; this.ui(); },
 
   // Each frame: your pitch, put at the moment of the song you were hearing when you sang it, in
   // the singer's octave (so an octave down still lies on their line) and at the recording's own
@@ -135,6 +150,7 @@ const SingOver = {
     } else Rec.mine[i] = v;
     this.lastI = i;
     this.lastV = v;
+    if (v != null && !this.sung) { this.sung = true; this.ui(); }
   },
 
   // drawn by Rec.draw(), over the singer's line
@@ -164,6 +180,7 @@ const SingOver = {
 };
 
 $('recSingBtn').onclick = () => SingOver.toggle();
+$('recSingClear').onclick = () => SingOver.clear();
 $('soOn').onclick = () => { SingOver.trusted = true; $('soPrompt').hidden = true; };
 $('soAnyway').onclick = () => { $('soPrompt').hidden = true; };
 $('soStop').onclick = () => SingOver.stop();
