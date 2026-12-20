@@ -445,28 +445,25 @@
           <button id="wrPrev" class="sn-btn" aria-label="Previous line">⏮</button>
           <button id="wrPlay" class="sn-btn rec-play">Play</button>
           <button id="wrNext" class="sn-btn" aria-label="Next line">⏭</button>
-          <button id="wrLoopNote" class="sn-btn" title="Go round just the note you're on, or the whole line">↻ Note</button>
-          <span id="wrWhere" class="wr-where"></span>
+          <div class="seg small-seg sn-axis wr-speed" role="group" aria-label="Speed"><button data-speed="0.333">⅓×</button><button data-speed="0.5">½×</button><button data-speed="0.75">¾×</button><button data-speed="1">1×</button></div>
         </div>
-        <div id="wrLine" class="wr-line"></div>
-        <div class="wr-head"><b>Notes</b><span id="wrCount"></span></div>
-        <div id="wrSlots" class="wr-chips wr-slots"></div>
-        <div id="wrNote" class="wr-note"></div>
-        <div class="wr-row">
-          <button id="wrRight" class="sn-btn wr-right">✓</button>
-          <span id="wrTriedHint" class="wr-hint"></span>
+        <div class="wr-top"><span id="wrLine" class="wr-line"></span><span id="wrWhere" class="wr-where"></span></div>
+        <div class="wr-head"><b>Your try</b></div>
+        <div class="wr-take-box">
+          <div id="wrTake" class="wr-take"></div>
+          <span id="wrTakeHint" class="wr-hint">Listen, then play it on the pads. Every note you play is caught here.</span>
         </div>
-        <div id="wrTried" class="wr-chips wr-tried"></div>
         <div class="wr-actions">
-          <button id="wrSplit" class="sn-btn" title="Split the note at the playhead (pause there first), or add one there if it's between notes">Split here</button>
-          <button id="wrJoin" class="sn-btn" title="Join this note with the next: one note the tracker cut in two">Join next</button>
-          <button id="wrRemove" class="sn-btn" title="Not a note: a slide or a breath the tracker took for one">Remove</button>
-          <button id="wrRedo" class="sn-btn" title="Start this line again from the tracker's guess">Reset line</button>
+          <button id="wrTakePlay" class="sn-btn" title="Hear your try on the harmonium, the way you played it" disabled>▶</button>
+          <button id="wrUndo" class="sn-btn" title="Take off the last note" disabled>⌫</button>
+          <button id="wrClear" class="sn-btn" disabled>Clear</button>
+          <button id="wrSave" class="sn-btn wr-copy" disabled>Save</button>
         </div>
+        <div id="wrSavedHead" class="wr-head" hidden><b>Saved for this line</b></div>
+        <div id="wrSaved" class="wr-saved-list"></div>
         <div id="wrMsg" class="wr-msg" role="status"></div>
         <div class="wr-actions">
-          <button id="wrCopy" class="sn-btn wr-copy">Copy line</button>
-          <button id="wrCopyAll" class="sn-btn" title="Every line you've checked notes in, with its words">Copy all</button>
+          <button id="wrCopyAll" class="sn-btn" title="Everything you've saved, line by line, under its words">Copy all saved</button>
         </div>
       </div>
       <div class="rec-controls">

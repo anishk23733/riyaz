@@ -1413,12 +1413,10 @@ body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + e
 #track.short .pad .sw { font-size: 26px; }
 #track.short .pad.split .half .sw { font-size: 18px; }
 
-/* ---------- writing notes by ear (writer.js): laid out like Practice ---------- */
+/* ---------- Notes: work the notes out on the harmonium (writer.js): laid out like Practice ---------- */
 .rec-writer { display: none; }
 .rec.writer .rec-writer { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
 .rec-writer > * { flex: none; } /* nothing squashed: the panel scrolls instead */
-.wr-tried:empty { display: none; }
-.wr-actions .sn-btn { height: 30px; padding: 0 9px; font-size: 13px; }
 .rec.writer .rec-controls, .rec.writer .rec-lyrics, .rec.song.film.writer .rec-lyrics.song-only:not([hidden]) { display: none !important; }
 .rec.song .rec-writer { order: 3; flex: 1; }
 .rec.writer:not(.song) .rec-player {
@@ -1432,23 +1430,25 @@ body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + e
 .rec.writer:not(.song) .rec-stage { grid-area: stage; }
 .rec.writer:not(.song) .rec-keys { grid-area: keys; }
 .rec.writer:not(.song) .rec-writer { grid-area: writer; }
-#recWriteBtn.sel, #wrLoopNote.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
-.wr-where { font-size: 12px; color: var(--muted); white-space: nowrap; margin-left: auto; font-variant-numeric: tabular-nums; }
-.wr-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
-.wr-head span { font-size: 11px; color: var(--muted); }
-.wr-chips { display: flex; flex-wrap: wrap; gap: 5px; align-content: flex-start; }
-.wr-chip { min-width: 34px; height: 34px; padding: 0 7px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 17px; letter-spacing: .04em; }
-.wr-chip.tried { border-style: dashed; border-color: #5a5a62; background: transparent; }
-.wr-chip.guess { color: #8d8a83; border-style: dotted; }
-.wr-line { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wr-note { font-size: 12px; color: var(--muted); }
-.wr-row { display: flex; align-items: center; gap: 8px; }
-.wr-right { border-color: #6fd3ff; color: #6fd3ff; white-space: nowrap; }
-.wr-right:disabled { opacity: .4; }
-.wr-hint { font-size: 11px; color: var(--muted); }
-.wr-chip.cur { border-color: #6fd3ff; background: #12303d; }
-.wr-empty { font-size: 12px; color: var(--muted); line-height: 1.4; }
-.wr-msg { font-size: 12px; color: #6fd3ff; min-height: 16px; overflow-wrap: anywhere; }
+#recWriteBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
+.wr-speed { margin-left: auto; }
+.wr-speed button { padding: 0 8px; }
+.wr-top { display: flex; align-items: baseline; gap: 8px; }
+.wr-line { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wr-where { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wr-head { font-size: 13px; }
+.wr-head[hidden] { display: none; }
+.wr-take-box { min-height: 40px; padding: 6px 8px; border-radius: 10px; border: 1px dashed var(--line-2); display: flex; align-items: center; }
+.wr-take { display: flex; flex-wrap: wrap; gap: 4px 8px; font-size: 20px; letter-spacing: .04em; }
+.wr-take:empty { display: none; }
+.wr-hint { font-size: 12px; color: var(--muted); line-height: 1.35; }
+.wr-hint[hidden] { display: none; }
 .wr-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.wr-actions .sn-btn { padding: 0 10px; }
+.wr-actions .sn-btn { height: 32px; padding: 0 12px; font-size: 14px; }
+.wr-actions .sn-btn:disabled { opacity: .4; }
 .wr-copy { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.wr-saved-list { display: flex; flex-direction: column; gap: 6px; }
+.wr-saved { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); }
+.wr-saved .sn-btn { height: 30px; padding: 0 10px; font-size: 13px; flex: none; }
+.wr-saved-notes { flex: 1; min-width: 0; font-size: 17px; letter-spacing: .04em; overflow-wrap: anywhere; }
+.wr-msg { font-size: 12px; color: #6fd3ff; min-height: 16px; overflow-wrap: anywhere; }

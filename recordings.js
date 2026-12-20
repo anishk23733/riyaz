@@ -484,10 +484,15 @@ const Rec = {
     }
   },
 
-  // Holding a pad sounds it on the harmonium (and, writing notes, lists it under Tried).
+  // Holding a pad sounds it on the harmonium (and, writing notes, catches it in your try).
   press(b, midi, n) {
     let voice = null;
-    const up = () => { if (voice) voice.stop(false); voice = null; b.classList.remove('down'); };
+    const up = () => {
+      if (voice && typeof Writer !== 'undefined') Writer.up(n);
+      if (voice) voice.stop(false);
+      voice = null;
+      b.classList.remove('down');
+    };
     b.addEventListener('pointerdown', e => {
       e.preventDefault();
       unlock();
@@ -495,7 +500,7 @@ const Rec = {
       b.setPointerCapture(e.pointerId);
       voice = harmoniumVoice(midi);
       b.classList.add('down');
-      if (typeof Writer !== 'undefined') Writer.played(n);
+      if (typeof Writer !== 'undefined') Writer.down(n); // writing notes: caught as you play
     });
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
