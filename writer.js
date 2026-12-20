@@ -4,8 +4,10 @@
 // the pads, and every note you play is captured, held as long as you held it. ▶ plays your try back
 // the way you played it; ⌫ takes the last note off, Clear starts again. Save keeps it under the line,
 // as many versions as you like, each to play, copy or delete. Kept on the phone per recording.
+// Sheet shows every line with what you saved under it, following the song as it plays through, with
+// the pads there to try variations over it (nothing caught).
 const Writer = {
-  on: false, line: 0, take: [], held: new Map(), t0: 0, msg: '', stale: true, prevRate: null, playing: null,
+  on: false, sheet: false, at: -1, line: 0, take: [], held: new Map(), t0: 0, msg: '', stale: true, prevRate: null, playing: null,
   GAP: 4, // a pause this long (seconds) after your last note starts the next try afresh
 
   // ---- the lines ----
@@ -39,6 +41,7 @@ const Writer = {
     this.take = [];
     this.msg = '';
     this.stopPlayback();
+    this.showSheet(false, true);
     if (on) {
       // slowed, so the notes can be told apart; put back on the way out unless you change it meanwhile
       if (Rec.rate === 1) { this.prevRate = 1; Rec.speed(0.5); }
@@ -74,11 +77,84 @@ const Writer = {
     this.take = [];
     Rec.ui();
   },
-  step(dir) { this.msg = ''; this.stopPlayback(); this.goLine(this.line + dir); this.render(); },
+  step(dir) {
+    this.msg = '';
+    this.stopPlayback();
+    if (this.sheet) { // the song plays on: just go to the line before or after
+      const ls = this.lines(), i = clamp(this.lineAt(Rec.now) + dir, 0, ls.length - 1);
+      Rec.audio.currentTime = ls[i].start;
+      return;
+    }
+    this.goLine(this.line + dir);
+    this.render();
+  },
+
+  // ---- the sheet: every line and what you saved for it, following the song ----
+  // The song plays straight through (no line going round), the line it's on lit and kept in view.
+  // The pads only sound here: try things over it without anything being caught.
+  showSheet(on, quiet) {
+    this.sheet = on;
+    $('wrSheetBtn').classList.toggle('sel', on);
+    $('wrSheetBtn').setAttribute('aria-pressed', on);
+    $('wrSheet').hidden = !on;
+    $('wrEdit').hidden = on;
+    if (quiet) return;
+    this.take = [];
+    this.stopPlayback();
+    if (on) {
+      Rec.a = Rec.b = null;
+      Rec.loop = false;
+      this.at = -1;
+      this.renderSheet();
+      this.follow(true);
+    } else this.goLine(this.lineAt(Rec.now));
+    Rec.ui();
+    this.render();
+  },
+  renderSheet() {
+    const el = $('wrSheet');
+    el.textContent = '';
+    this.lines().forEach((c, i) => {
+      const list = this.saved(c), row = document.createElement('div');
+      row.className = 'ws-row' + (list.length ? '' : ' empty');
+      const words = document.createElement('div');
+      words.className = 'ws-words';
+      words.innerHTML = `<span class="ws-time">${Rec.time(c.start)}</span>`;
+      words.append(c.text);
+      row.appendChild(words);
+      for (const v of list) {
+        const n = document.createElement('div');
+        n.className = 'ws-notes';
+        n.textContent = this.text(v.notes);
+        row.appendChild(n);
+      }
+      const edit = document.createElement('button');
+      edit.className = 'sn-btn ws-edit';
+      edit.textContent = '✎';
+      edit.setAttribute('aria-label', `Work out the notes of ${c.text}`);
+      edit.onclick = e => { e.stopPropagation(); this.showSheet(false, true); this.goLine(i); this.render(); };
+      row.appendChild(edit);
+      row.onclick = () => { Rec.audio.currentTime = c.start; this.follow(true); };
+      el.appendChild(row);
+    });
+  },
+  // light the line the song is on; keep it in view (the panel scrolls, not the page)
+  follow(force) {
+    const i = this.lineAt(Rec.now);
+    if (i === this.at && !force) return;
+    const rows = $('wrSheet').children;
+    if (rows[this.at]) rows[this.at].classList.remove('cur');
+    this.at = i;
+    const row = rows[i];
+    if (!row) return;
+    row.classList.add('cur');
+    const box = $('recWriter'), r = row.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (r.top < b.top + 40 || r.bottom > b.bottom - 8) box.scrollTo({ top: box.scrollTop + r.top - b.top - 48, behavior: force ? 'auto' : 'smooth' });
+  },
 
   // ---- capturing what you play ----
   down(n) {
-    if (!this.on) return;
+    if (!this.on || this.sheet) return; // on the sheet the pads only sound
     this.stopPlayback();
     const now = performance.now() / 1000;
     const last = this.take[this.take.length - 1];
@@ -160,7 +236,7 @@ const Writer = {
     this.copyText(out.join('\n\n'), `${out.length} line${out.length > 1 ? 's' : ''}`);
   },
 
-  frame() {},
+  frame() { if (this.on && this.sheet) this.follow(); },
   draw() {},
 
   // ---- the panel ----
@@ -185,8 +261,8 @@ const Writer = {
     const c = this.chunk;
     $('wrLine').textContent = c ? c.text : 'No singing found';
     $('wrWhere').textContent = c ? `${this.line + 1}/${this.lines().length} · ${Rec.time(c.start)}` : '';
-    $('wrPrev').disabled = this.line <= 0;
-    $('wrNext').disabled = this.line >= this.lines().length - 1;
+    $('wrPrev').disabled = !this.sheet && this.line <= 0;
+    $('wrNext').disabled = !this.sheet && this.line >= this.lines().length - 1;
     $('wrPlay').textContent = Rec.audio.paused ? 'Play' : 'Pause';
     this.renderTake();
     const list = this.saved(), el = $('wrSaved');
@@ -227,3 +303,4 @@ $('wrUndo').onclick = () => Writer.undo();
 $('wrClear').onclick = () => Writer.clear();
 $('wrSave').onclick = () => Writer.save();
 $('wrCopyAll').onclick = () => Writer.copyAll();
+$('wrSheetBtn').onclick = () => Writer.showSheet(!Writer.sheet);

@@ -439,13 +439,16 @@
         </div>
         <div id="drList" class="dr-list"></div>
       </div>
-      <!-- Notes: write the notes down by ear (writer.js) -->
+      <!-- Notes: work the notes out on the harmonium, and the sheet of them (writer.js) -->
       <div id="recWriter" class="rec-writer">
         <div class="dr-bar">
           <button id="wrPrev" class="sn-btn" aria-label="Previous line">⏮</button>
           <button id="wrPlay" class="sn-btn rec-play">Play</button>
           <button id="wrNext" class="sn-btn" aria-label="Next line">⏭</button>
+          <button id="wrSheetBtn" class="sn-btn wr-sheet-btn" aria-pressed="false" title="Every line with the notes you saved, following the song: the pads only sound">Sheet</button>
         </div>
+        <div id="wrSheet" class="wr-sheet" hidden></div>
+        <div id="wrEdit" class="wr-edit">
         <div class="wr-top"><span id="wrLine" class="wr-line"></span><span id="wrWhere" class="wr-where"></span></div>
         <div class="wr-head"><b>Your try</b></div>
         <div class="wr-take-box">
@@ -463,6 +466,7 @@
         <div id="wrMsg" class="wr-msg" role="status"></div>
         <div class="wr-actions">
           <button id="wrCopyAll" class="sn-btn" title="Everything you've saved, line by line, under its words">Copy all saved</button>
+        </div>
         </div>
       </div>
       <div class="rec-controls">
