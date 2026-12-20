@@ -102,7 +102,8 @@ const Lib = {
     if (this.useTabla() && !Tabla.playing) {
       // Start the tabla a vibhag ahead of the phrase, so you hear where you are in the taal.
       const tl = Tabla.taal(), M = tl.matras;
-      const lead = tl.vibhags[0] || 4, s = this.offsetM();
+      // noLead (paltas): no vibhag first, the tabla and the phrase start together
+      const lead = this.opts && this.opts.noLead ? 0 : tl.vibhags[0] || 4, s = this.offsetM();
       const from = Math.floor(s - lead);
       const at = now + 0.15;
       Tabla.start(((from % M) + M) % M, at);

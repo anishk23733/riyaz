@@ -163,6 +163,7 @@ function playPalta(p) {
     tabla: S.paltaTabla !== false,
     loop: !!S.paltaLoop,
     gapless: true,
+    noLead: true,
     onToken: ti => {
       if (paltaNow !== pn) return;
       if (ti < 0) { showHeld(pn.held, null); $('npTokens').querySelectorAll('.tok').forEach(t => t.classList.remove('cur')); return; }
