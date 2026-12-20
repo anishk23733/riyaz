@@ -51,7 +51,7 @@
   "artist": "Arijit Singh, Armaan Khan",
   "raga": "",
   "title": "Gehra Hua",
-  "seconds": 367.2,
+  "seconds": 361.6,
   "voice": true,
   "source": "https://www.youtube.com/watch?v=0KYJPoGJcMc",
   "kind": "film",
@@ -60,7 +60,7 @@
   "key": "G minor",
   "lrc": {
    "id": 41761223,
-   "shift": 4.1
+   "shift": -1.5
   },
   "meaning": "https://lyricsraag.com/gehra-hua-translation-dhurandhar-arijit-singh/"
  },
