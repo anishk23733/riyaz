@@ -30,7 +30,8 @@ uv run tools/library/add.py "<link>" --artist "Artist" --raga "Todi (Miyan ki)" 
 ```
 
 It takes a few minutes: download, separate the voice (demucs), track its pitch (RMVPE), write
-`audio.m4a`, `voice.m4a`, `pitch.json` and the `index.json` entry, and for film songs look for
+`audio.m4a`, `voice.m4a`, `music.m4a` (the song without the voice), `pitch.json` and the
+`index.json` entry, and for film songs look for
 timed lyrics.
 
 - YouTube sometimes answers `HTTP Error 403`. Run it again, up to about four times.
@@ -156,7 +157,7 @@ python3 tools/library/serve.py      # http://localhost:8000
 
 Unregister the service worker first if the app looks old. Check: the song is listed and found by
 search; it plays; ½× is slower and in the **same key**; **Voice** works; the pads and highest note
-look right.
+look right; **Instrumental** plays the song with the voice taken out.
 
 Then check it upright, on a phone or in the browser's device view at 390 × 844 (a desktop window
 can't be made that narrow). Dismiss the Install card first: it covers the controls.
@@ -186,14 +187,21 @@ takes a few minutes: confirm the song is in
 ## Long recordings (over 15 minutes)
 
 Slowing or shifting decodes audio in the browser. A long file is only decoded a minute at a time if
-it is a constant-bitrate MP3, and `add.py` writes m4a, so convert both files and set `"ext": "mp3"`
+it is a constant-bitrate MP3, and `add.py` writes m4a, so convert all three files and set `"ext": "mp3"`
 in the entry (then delete the m4a files):
 
 ```sh
-for f in audio voice; do ffmpeg -i $f.m4a -ac 1 -c:a libmp3lame -b:a 96k $f.mp3; done
+for f in audio voice music; do ffmpeg -i $f.m4a -ac 1 -c:a libmp3lame -b:a 96k $f.mp3; done
 ```
 
 If you have the original download, convert from that.
+
+## Songs without an instrumental
+
+Songs added before `music.m4a` existed get it with
+`PYTORCH_ENABLE_MPS_FALLBACK=1 uv run tools/library/music.py [library/<folder>]` (every song
+without one if no folder is given), which separates the saved `audio` again. Then set
+`"music": true` in its entry: the **Instrumental** button only shows for entries that have it.
 
 ## Changing the pitch tracker
 

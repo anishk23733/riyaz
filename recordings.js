@@ -220,6 +220,7 @@ const Rec = {
     $('recName').textContent = `${item.kind === 'film' ? item.title : item.raga} · ${item.artist}`;
     $('recSub').textContent = this.about();
     $('recTrack').querySelector('[data-track="voice"]').hidden = !item.voice;
+    $('recTrack').querySelector('[data-track="music"]').hidden = !item.music;
     this.harmOff();
     this.tune = this.keysFor();
     SongView.open(item);
@@ -313,7 +314,7 @@ const Rec = {
     document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('sel', Number(b.dataset.speed) === v));
     this.audio.set(v, this.shift);
   },
-  // The full recording, the separated voice alone, or its notes on the harmonium. For the
+  // The full recording, the separated voice alone, everything but the voice, or the voice's notes on the harmonium. For the
   // harmonium the recording plays on unheard, so it keeps the time.
   setTrack(name) {
     if (name === this.track) return;
@@ -324,7 +325,7 @@ const Rec = {
     if (this.file !== file) this.source(this.now, !this.audio.paused);
     this.ui();
   },
-  get file() { return this.track === 'voice' ? 'voice' : 'audio'; },
+  get file() { return this.track === 'voice' || this.track === 'music' ? this.track : 'audio'; },
   source(at, playing) {
     this.audio.muted = this.track === 'harm';
     this.audio.load(`library/${this.item.id}/${this.file}.${this.item.ext || 'm4a'}`, this.length, at, playing);
