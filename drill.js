@@ -37,6 +37,7 @@ const Drill = {
 
   // A recording was opened, or its lyrics arrived.
   reset() {
+    if (typeof Writer !== 'undefined') Writer.relined(); // Notes goes by these lines too
     this.from = this.to = 0;
     this.phase = 'idle';
     if (this.on) { this.build(); this.pick(0, 0, false); }
