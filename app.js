@@ -906,6 +906,7 @@ function buildPads() {
   $('mmLabels').style.paddingLeft = '3px';
 
   layout();
+  if (typeof paltaRagaChanged === 'function') paltaRagaChanged(); // paltas.js
   resetScroll();
   updateHeader();
 }
@@ -1897,11 +1898,6 @@ let phraseKey = null; // which item is playing
 function renderPhrasePanel() {
   const r = currentRaga();
   $('phraseTitle').textContent = r.isThaat ? r.thaat + ' thaat' : r.name;
-  const paltas = S.phraseTab === 'paltas' && typeof renderPaltas === 'function';
-  document.querySelectorAll('[data-ptab]').forEach(b => b.classList.toggle('sel', b.dataset.ptab === (paltas ? 'paltas' : 'phrases')));
-  $('phraseOpts').hidden = paltas;
-  $('paltaOpts').hidden = !paltas;
-  if (paltas) { renderPaltas(); return; } // paltas.js
   document.querySelectorAll('[data-pspeed]').forEach(b => b.classList.toggle('sel', b.dataset.pspeed === (S.phraseSpeed || 'medium')));
   $('phraseList').innerHTML = ragaPhrases(r).map(([k, v], i) =>
     `<button class="phrase-item${phraseKey === i ? ' playing' : ''}" data-pi="${i}"><span class="k">${k}</span><span class="v">${phraseHTML(v)}</span><span class="play">${phraseKey === i ? '■' : '▶'}</span></button>`).join('');
@@ -1933,9 +1929,6 @@ $('phrasesBtn').onclick = e => {
   if (p.hidden) { renderPhrasePanel(); p.hidden = false; } else p.hidden = true;
 };
 $('npStop').onclick = () => stopPhrase();
-document.querySelectorAll('[data-ptab]').forEach(b => {
-  b.onclick = e => { e.stopPropagation(); S.phraseTab = b.dataset.ptab; save(); renderPhrasePanel(); };
-});
 document.querySelectorAll('[data-pspeed]').forEach(b => {
   b.onclick = e => { e.stopPropagation(); S.phraseSpeed = b.dataset.pspeed; save(); renderPhrasePanel(); };
 });

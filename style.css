@@ -633,6 +633,30 @@ button:focus:not(:focus-visible) { outline: none; }
 .pl-sep { color: var(--muted); margin: 0 6px; }
 .pl-hold { color: var(--muted); }
 .pl-grp { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--muted); }
+/* the Paltas page, above the pads */
+.palta-view { flex: none; max-height: 50%; min-height: 0; display: flex; flex-direction: column; margin-top: 8px; padding: 8px 10px 6px; background: #1c1c20; border: 1px solid var(--line-2); border-radius: 14px; }
+.palta-view[hidden] { display: none; }
+.pv-head { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; }
+.pv-title { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-title .muted { color: var(--muted); font-weight: 500; }
+.pv-play { flex: none; color: var(--accent); border-color: var(--accent); }
+.pv-play.on { background: var(--accent); color: var(--accent-ink); }
+.palta-view .phrase-opts { padding: 0 0 8px; }
+.pv-list { flex: none; display: flex; gap: 6px; align-items: center; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.pv-list::-webkit-scrollbar { display: none; }
+.pv-list button { flex: none; height: 30px; padding: 0 11px; border-radius: 15px; border: 1px solid var(--line-2); background: transparent; color: var(--text); font-size: 13px; white-space: nowrap; }
+.pv-list button.sel { background: #34343a; font-weight: 600; }
+.pv-list button.playing { border-color: var(--accent); color: var(--accent); }
+.pv-group { flex: none; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 0 2px 0 6px; white-space: nowrap; }
+.pv-score { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid var(--line-2); padding-top: 6px; }
+.pv-name { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 0 4px 4px; }
+.pv-line { display: flex; align-items: baseline; gap: 10px; padding: 3px 6px; border-radius: 8px; }
+.pv-line.cur { background: var(--sa-bg); }
+.pv-line.cur.ask { background: transparent; box-shadow: inset 0 0 0 1px var(--accent); }
+.pv-line.ask .tok.cur { background: transparent; color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }
+.pv-lab { flex: none; width: 16px; font-size: 12px; color: var(--muted); text-align: center; }
+.pv-notes { font-size: 19px; letter-spacing: .06em; line-height: 1.5; }
+.pl-open { margin-top: 4px; border-top: 1px solid var(--line-2); border-radius: 0 0 10px 10px; }
 .pl-head { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 10px 8px 0; }
 .pl-about { font-size: 12px; color: var(--muted); padding: 2px 8px 4px; line-height: 1.4; }
 .pl-name { font-size: 11px; color: var(--muted); letter-spacing: .04em; }

@@ -1,10 +1,10 @@
 'use strict';
 /* global $, S, esc, save, clamp, OFF, THAATS, ALL_RAGAS, currentRaga, swaraText, parseNotes, Lib, Tabla,
-   showHeld, padIndexFor, elFor, keepPadVisible, setLibTempo, useRaga, stopPhrase */
+   showHeld, padIndexFor, elFor, keepPadVisible, setLibTempo, useRaga, stopPhrase, layout */
 
 // =====================================================================
 // Paltas: the 20 paltas from your class sheet, sung in any raga with all seven notes.
-// Shown under the music-note button (Phrases | Paltas). Played by the Library's player (Lib), so
+// A page of its own above the pads, opened from the music-note button. Played by the Library's player (Lib), so
 // they keep time with the tabla, at 1, 2 or 4 notes to a matra.
 //
 // Notation, written once for every raga (the app puts in the raga's own notes):
@@ -200,11 +200,11 @@ const paltaRagas = () => [...ALL_RAGAS.values()].filter(r => paltaNotes(r) || ra
 function buildPalta(item, r, echo) {
   const parts = [], segs = [];
   let ti = 0;
-  for (const { units, label } of item.lines(r)) {
+  for (const [line, { units, label }] of item.lines(r).entries()) {
     const count = units.reduce((s, u) => s + (u.note ? 1 : u.group ? u.group.length : 0), 0);
     for (const ask of echo ? [false, true] : [false]) {
       parts.push(unitsNotation(units, ask));
-      segs.push({ label, ask, from: ti, to: ti + count, units });
+      segs.push({ line, label, ask, from: ti, to: ti + count, units });
       ti += count;
     }
   }
@@ -215,13 +215,41 @@ function buildPalta(item, r, echo) {
 // ---------- playing ----------
 let paltaNow = null; // { entry, segs, seg, held }
 const paltaPlaying = it => Lib.playing && paltaNow && Lib.entry === paltaNow.entry && (!it || paltaNow.entry.item.key === it.key);
+const pvOpen = () => !$('paltaView').hidden;
+const navbar = () => document.querySelector('.navbar');
 
+// the line in the bar at the bottom (when the Paltas page is closed)
 function showPaltaLine(si) {
   const pn = paltaNow, s = pn.segs[si];
   pn.seg = si;
   $('npLabel').textContent = `${pn.entry.name} · ${s.ask ? 'your turn' : s.label}`;
   $('npTokens').innerHTML = unitsHTML(s.units, s.from);
   $('npTokens').classList.toggle('ask', s.ask);
+}
+// the bar shows the palta only while the page is closed
+function paltaBar() {
+  const nb = navbar();
+  if (paltaPlaying() && !pvOpen()) {
+    nb.classList.add('np'); nb.dataset.lib = '1';
+    showPaltaLine(Math.max(0, paltaNow.seg));
+  } else if (paltaPlaying()) { nb.classList.remove('np'); delete nb.dataset.lib; }
+}
+// light the note in the score on the page
+function markScore(si, ti) {
+  const sc = $('pvScore');
+  sc.querySelectorAll('.pv-line.cur').forEach(l => l.classList.remove('cur', 'ask'));
+  sc.querySelectorAll('.tok.cur').forEach(t => t.classList.remove('cur'));
+  if (si < 0 || !paltaNow || sc.dataset.key !== paltaNow.entry.item.key) return;
+  const s = paltaNow.segs[si];
+  const line = sc.querySelector(`.pv-line[data-line="${s.line}"]`);
+  if (!line) return;
+  line.classList.add('cur');
+  line.classList.toggle('ask', s.ask);
+  const t = line.querySelector(`.tok[data-i="${ti - s.from}"]`);
+  if (t) t.classList.add('cur');
+  // keep the line in view
+  const top = line.offsetTop - sc.offsetTop, bottom = top + line.offsetHeight;
+  if (top < sc.scrollTop || bottom > sc.scrollTop + sc.clientHeight) sc.scrollTop = top - 8;
 }
 
 function playPalta(item) {
@@ -240,10 +268,16 @@ function playPalta(item) {
     noLead: true,
     onToken: ti => {
       if (paltaNow !== pn) return;
-      if (ti < 0) { showHeld(pn.held, null); $('npTokens').querySelectorAll('.tok').forEach(t => t.classList.remove('cur')); return; }
+      if (ti < 0) {
+        showHeld(pn.held, null);
+        markScore(-1);
+        $('npTokens').querySelectorAll('.tok').forEach(t => t.classList.remove('cur'));
+        return;
+      }
       const si = segs.findIndex(s => ti >= s.from && ti < s.to);
       if (si >= 0 && si !== pn.seg) showPaltaLine(si);
       $('npTokens').querySelectorAll('.tok').forEach(t => t.classList.toggle('cur', Number(t.dataset.i) === ti));
+      markScore(si, ti);
       // light the pad of a note being played (not on your turn: that's yours to find)
       const e = byTi.get(ti);
       const pi = e && !e.silent ? padIndexFor(e.oct, e.off) : -1;
@@ -252,23 +286,44 @@ function playPalta(item) {
     },
     onChange: () => {
       if (paltaNow !== pn) return;
-      if (Lib.playing && Lib.entry === entry) {
-        if (pn.seg < 0) showPaltaLine(0); else showPaltaLine(pn.seg);
-      } else {
+      if (!(Lib.playing && Lib.entry === entry)) {
         showHeld(pn.held, null);
         $('npTokens').classList.remove('ask');
+        markScore(-1);
         paltaNow = null;
       }
-      if (!$('phrasePanel').hidden && S.phraseTab === 'paltas') renderPaltas();
+      paltaBar();
+      if (pvOpen()) renderPaltaPlaying();
     },
   });
 }
 
-// ---------- the Paltas tab of the phrase panel ----------
-function renderPaltas() {
-  const r = currentRaga();
-  const opts = $('paltaOpts');
-  const lay = S.paltaLay || 1;
+// ---------- the Paltas page: above the pads ----------
+// the paltas this raga has: its own movement first, then the class sheet
+function paltaItems(r) {
+  const own = ragaLadders(r) ? RAGA_ITEMS.filter(it => it.fits(r)) : [];
+  return { own, sheet: paltaNotes(r) ? SHEET_ITEMS : [] };
+}
+function selectedPalta(r) {
+  const { own, sheet } = paltaItems(r), all = [...own, ...sheet];
+  return all.find(it => it.key === S.paltaSel) || all[0] || null;
+}
+
+function openPaltas() {
+  $('phrasePanel').hidden = true;
+  $('paltaView').hidden = false;
+  renderPaltaView();
+  paltaBar();
+  layout();
+}
+function closePaltas() {
+  $('paltaView').hidden = true;
+  paltaBar();
+  layout();
+}
+
+function renderPaltaOpts() {
+  const opts = $('pvOpts'), lay = S.paltaLay || 1;
   opts.innerHTML = `
     <div class="seg small-seg" role="group" aria-label="Notes per matra">
       ${[1, 2, 4].map(n => `<button data-play="${n}" class="${lay === n ? 'sel' : ''}">${n}×</button>`).join('')}
@@ -280,67 +335,85 @@ function renderPaltas() {
     <button class="pl-pill" data-ptog="paltaEcho" aria-pressed="${!!S.paltaEcho}" title="After each line, the same time for you to sing it back">Sing back</button>
     <button class="pl-pill" data-ptog="paltaLoop" aria-pressed="${!!S.paltaLoop}">Loop</button>`;
   opts.querySelectorAll('[data-play]').forEach(b => {
-    b.onclick = e => { e.stopPropagation(); S.paltaLay = Number(b.dataset.play); save(); renderPaltas(); restartPalta(); };
+    b.onclick = () => { S.paltaLay = Number(b.dataset.play); save(); renderPaltaOpts(); restartPalta(); };
   });
   opts.querySelectorAll('[data-pbpm]').forEach(b => {
-    b.onclick = e => { e.stopPropagation(); setLibTempo(clamp(S.bpm + Number(b.dataset.pbpm), 30, 240), false); renderPaltas(); restartPalta(); };
+    b.onclick = () => { setLibTempo(clamp(S.bpm + Number(b.dataset.pbpm), 30, 240), false); renderPaltaOpts(); restartPalta(); };
   });
   opts.querySelectorAll('[data-ptog]').forEach(b => {
-    b.onclick = e => {
-      e.stopPropagation();
+    b.onclick = () => {
       const k = b.dataset.ptog;
       S[k] = k === 'paltaTabla' ? S[k] === false : !S[k];
       save();
       if (k === 'paltaTabla' && S[k] === false && Lib.startedTabla) { Tabla.stop(); Lib.startedTabla = false; }
-      renderPaltas();
+      renderPaltaOpts();
       restartPalta();
     };
   });
+}
 
-  const list = $('phraseList');
-  const L = ragaLadders(r), map = paltaNotes(r);
-  const row = (it, num, preview) => {
-    const on = paltaPlaying(it);
-    return `<button class="phrase-item palta${on ? ' playing' : ''}" data-pk="${it.key}">
-      <span class="k">${num}</span>
-      <span class="v">${preview}</span>
-      <span class="play">${on ? '■' : '▶'}</span></button>`;
-  };
-  let html = '';
-  if (L) {
-    html += `<div class="pl-head">In ${esc(r.name)}'s own movement</div><div class="pl-about">Up only by its aaroh, down only by its avaroh.</div>`;
-    html += RAGA_ITEMS.filter(it => it.fits(r)).map((it, i) => (() => {
-      const lines = it.lines(r), up = lines[0], dn = lines.find(x => x.label === 'coming down');
-      return row(it, i + 1, `<span class="pl-name">${esc(it.name)}</span><span class="pl-line">${unitsHTML(up.units)} …</span><span class="pl-line">${unitsHTML(dn.units)} …</span>`);
-    })()).join('');
-    const left = RAGA_ITEMS.filter(it => !it.fits(r)).map(it => it.name);
-    if (left.length) html += `<div class="pl-about">Left out, as they'd break ${esc(r.name)}'s movement: ${esc(left.join(', '))}.</div>`;
-  } else if (!r.isFree && !r.isThaat) {
-    html += `<div class="pl-none">${esc(r.name)} turns back on itself (${esc(r.aaroh)} / ${esc(r.avaroh)}), so paltas in its own movement have to be written by hand, and aren't here yet.</div>`;
-  }
-  if (map) {
-    html += `<div class="pl-head">From your class sheet</div><div class="pl-about">Every swara, the aaroh's forms going up and the avaroh's coming down.</div>`;
-    html += SHEET_ITEMS.map((it, i) => {
-      const p = PALTAS[i], ln = k => unitsHTML(paltaUnits(p.lines[k], k < 2 ? map.up : map.down));
-      return row(it, it.short, `<span class="pl-line">${ln(0)}<span class="pl-sep">·</span>${ln(1)}</span><span class="pl-line">${ln(2)}<span class="pl-sep">·</span>${ln(3)}</span>`);
-    }).join('');
-  }
-  if (!L && !map) {
-    html += `<div class="pl-none">Pick a raga that has paltas:</div>
-      <div class="pl-ragas">${paltaRagas().map(x => `<button data-praga="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div>`;
-  }
-  list.innerHTML = html;
-  list.querySelectorAll('[data-praga]').forEach(b => {
-    b.onclick = e => { e.stopPropagation(); useRaga(b.dataset.praga); renderPaltas(); };
-  });
-  list.querySelectorAll('[data-pk]').forEach(b => {
+function renderPaltaView() {
+  const r = currentRaga();
+  $('pvTitle').innerHTML = `Paltas <span class="muted">· ${esc(r.isThaat ? r.thaat + ' thaat' : r.name)}</span>`;
+  renderPaltaOpts();
+  const { own, sheet } = paltaItems(r);
+  const sel = selectedPalta(r);
+  const chip = (it, label) => `<button data-pk="${it.key}" class="${sel && it.key === sel.key ? 'sel' : ''}">${esc(label)}</button>`;
+  let list = '';
+  if (own.length) list += `<span class="pv-group">${esc(r.name)}'s own</span>` + own.map(it => chip(it, it.name)).join('');
+  if (sheet.length) list += `<span class="pv-group">Class sheet</span>` + sheet.map(it => chip(it, it.short)).join('');
+  $('pvList').innerHTML = list;
+  $('pvList').querySelectorAll('[data-pk]').forEach(b => {
     b.onclick = () => {
-      const it = [...RAGA_ITEMS, ...SHEET_ITEMS].find(x => x.key === b.dataset.pk);
+      const it = [...own, ...sheet].find(x => x.key === b.dataset.pk);
+      S.paltaSel = it.key; save();
       if (paltaPlaying(it)) { Lib.stop(); return; }
-      $('phrasePanel').hidden = true;
+      renderPaltaView();
       playPalta(it);
     };
   });
+  const sc = $('pvScore');
+  $('pvPlay').hidden = !sel;
+  if (!sel) {
+    sc.dataset.key = '';
+    sc.innerHTML = `<div class="pl-none">${esc(r.isFree ? 'Free play has no raga to make paltas in.' : r.name + ' turns back on itself (' + r.aaroh + ' / ' + r.avaroh + '), so its paltas have to be written by hand, and aren\'t here yet.')} Ragas with paltas:</div>
+      <div class="pl-ragas">${paltaRagas().map(x => `<button data-praga="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div>`;
+    sc.querySelectorAll('[data-praga]').forEach(b => { b.onclick = () => useRaga(b.dataset.praga); });
+    return;
+  }
+  // the whole palta, every note
+  let about = '';
+  if (sel.key[0] === 'g') {
+    const left = RAGA_ITEMS.filter(it => !it.fits(r)).map(it => it.name);
+    about = `Up only by ${esc(r.name)}'s aaroh, down only by its avaroh.` + (left.length ? ` Left out, as they'd break its movement: ${esc(left.join(', '))}.` : '');
+  } else about = 'From your class sheet. Every swara: the aaroh\'s forms going up, the avaroh\'s coming down. Underlined notes share the beats left in the line.';
+  sc.dataset.key = sel.key;
+  sc.innerHTML = `<div class="pv-name">${esc(sel.name)}</div>` + sel.lines(r).map((l, k) =>
+    `<div class="pv-line" data-line="${k}"><span class="pv-lab">${esc(sel.key[0] === 'g' ? (l.label === 'going up' ? '↑' : '↓') : k + 1)}</span><span class="pv-notes">${unitsHTML(l.units, 0)}</span></div>`).join('')
+    + `<div class="pl-about">${about}</div>`;
+  sc.scrollTop = 0;
+  renderPaltaPlaying();
+}
+// the play button and the playing chip
+function renderPaltaPlaying() {
+  const sel = selectedPalta(currentRaga());
+  const on = !!sel && paltaPlaying(sel);
+  $('pvPlay').textContent = on ? '■ Stop' : '▶ Play';
+  $('pvPlay').classList.toggle('on', on);
+  $('pvList').querySelectorAll('[data-pk]').forEach(b => b.classList.toggle('playing', paltaPlaying({ key: b.dataset.pk })));
+}
+
+$('paltasOpen').onclick = e => { e.stopPropagation(); openPaltas(); };
+$('pvClose').onclick = closePaltas;
+$('pvPlay').onclick = () => {
+  const sel = selectedPalta(currentRaga());
+  if (!sel) return;
+  if (paltaPlaying(sel)) Lib.stop(); else playPalta(sel);
+};
+// the raga changed (pads rebuilt): the page follows it
+function paltaRagaChanged() {
+  if (paltaPlaying() && paltaNow.entry.raga !== S.raga) Lib.stop();
+  if (pvOpen()) renderPaltaView();
 }
 
 // a setting changed while a palta plays: start it again with the new setting

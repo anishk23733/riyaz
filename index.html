@@ -87,6 +87,20 @@
       </div>
     </header>
 
+    <section id="paltaView" class="palta-view" aria-label="Paltas" hidden>
+      <div class="pv-head">
+        <button id="pvClose" class="icon-btn close" aria-label="Close paltas">
+          <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <span id="pvTitle" class="pv-title"></span>
+        <span class="grow"></span>
+        <button id="pvPlay" class="pl-pill pv-play">▶ Play</button>
+      </div>
+      <div id="pvOpts" class="phrase-opts"></div>
+      <div id="pvList" class="pv-list" aria-label="Choose a palta"></div>
+      <div id="pvScore" class="pv-score"></div>
+    </section>
+
     <main id="stage" aria-label="Swara pads">
       <div id="track"></div>
     </main>
@@ -165,16 +179,11 @@
       <div class="phrase-head">
         <span id="phraseTitle" class="strong"></span>
         <span class="grow"></span>
-        <div class="seg small-seg" role="group" aria-label="Show">
-          <button data-ptab="phrases">Phrases</button><button data-ptab="paltas">Paltas</button>
-        </div>
-      </div>
-      <div id="phraseOpts" class="phrase-opts">
         <div class="seg small-seg">
           <button data-pspeed="slow">Slow</button><button data-pspeed="medium">Medium</button><button data-pspeed="fast">Fast</button>
         </div>
       </div>
-      <div id="paltaOpts" class="phrase-opts" hidden></div>
+      <button id="paltasOpen" class="phrase-item pl-open"><span class="k">Paltas</span><span class="v">Practise paltas in this raga</span><span class="play">›</span></button>
       <div id="phraseList"></div>
     </div>
 
