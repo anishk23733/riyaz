@@ -347,5 +347,25 @@
   "meaning": "https://lyricsraag.com/laal-ishq-lyrics-translation-goliyon-ki-raasleela-ram-leela/",
   "music": true,
   "guide": true
+ },
+ {
+  "id": "film/pehli-dafa",
+  "artist": "Atif Aslam",
+  "raga": "",
+  "title": "Pehli Dafa",
+  "seconds": 298.8,
+  "voice": true,
+  "music": true,
+  "guide": true,
+  "source": "https://www.youtube.com/watch?v=NLa4KbumdAY",
+  "kind": "film",
+  "film": "Pehli Dafa (single)",
+  "sa": 4,
+  "key": "E major",
+  "lrc": {
+   "id": 20149273,
+   "shift": 0
+  },
+  "meaning": "https://lyricstranslate.com/en/pehli-dafa-first-time.html"
  }
 ]
