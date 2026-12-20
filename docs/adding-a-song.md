@@ -36,6 +36,10 @@ the voice about 10 dB down, for **Sing**; `tools/library/guide.py` remakes it), 
 timed lyrics.
 
 - YouTube sometimes answers `HTTP Error 403`. Run it again, up to about four times.
+- If YouTube answers "Sign in to confirm you're not a bot", download the audio yourself with the
+  owner's Chrome sign-in (only with their OK), give `add.py` the file instead of the link, then put
+  the link in the entry's `"source"`:
+  `uvx --from "yt-dlp[default]" yt-dlp --cookies-from-browser chrome --js-runtimes node -f bestaudio -o "<title>.%(ext)s" "<link>"`
 - A demucs error about the GPU (`MPS`) is handled: it carries on using the CPU.
 - A second run of the same title makes `<title>-2`. To redo a song, delete its folder and entry
   first. An entry's `id` must be its folder under `library/`.
@@ -93,6 +97,23 @@ own clock. A stamp with no words ends the line before it. Changing these files n
 bump. Check each line, not just the first few: compare where its words are heard in `voice.m4a`
 (word timestamps from `mlx-whisper`, or forced alignment) with its stamp, and look for singing that
 has no line. Repeated refrains are easy to miss.
+
+### Who sings
+
+Start a line with `{M}`, `{F}`, `{MF}` (both together) or `{C}` (a chorus) for who sings it. It holds
+for the following lines until the next tag, so a song with one singer needs one tag, on its first
+line. The app shows the label where the voice changes. Tag every song, solo ones included.
+
+```
+[00:16.54]{M}Oh, rangrez	Oh, dyer.
+[01:24.30]{F}Apne hi rang mein mujhko rang de	Dye me in the color that is yours alone.
+```
+
+In a duet, find who sings each line from a source that marks the parts (Genius usually does), and
+check every line with `uv run tools/library/voices.py <folder>`, which scores the voice (PANNs' AudioSet "Male singing" and
+"Female singing" on `voice.m4a` over each line) agrees with Genius where it names a singer, and
+pitch alone does not (male film singers often sing as high as the female part). Where both scores are
+low or close, listen.
 
 ### Half-lines for Practice
 

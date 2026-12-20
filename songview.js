@@ -9,6 +9,7 @@
 // =====================================================================
 const SongView = {
   portrait: matchMedia('(orientation: portrait)'),
+  VOICES: { M: 'Male', F: 'Female', MF: 'Both', C: 'Chorus' },
   lines: [], id: null, cur: -2, free: false, placed: false, line: null, // the line being looped
 
   // Upright, any recording gets this layout; the lyrics and their tools are for film songs only.
@@ -130,14 +131,18 @@ const SongView = {
     this.render();
   },
 
-  // [{ t, end, text }] on the recording's own clock. A stamp with no words ends the line before it.
+  // [{ t, end, text, voice }] on the recording's own clock. A stamp with no words ends the line before it.
+  // In a song's own file a line can start with who sings it, {M}, {F}, {MF} (both) or {C} (chorus),
+  // which holds for the lines after it until the next one.
   // Lines move by `shift` seconds. Where the words were timed to another edit of the song, `shifts`
   // changes that part way: [[from, shift], …], `from` on the record's own clock, in order.
   parse(lrc, { shift, shifts = [] }, length, hasMeanings) {
     const moved = t => t + shifts.reduce((s, [from, by]) => (t >= from ? by : s), shift);
     const stamps = [...lrc.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\](.*)/g)]
       .map(m => {
-        const [lyric, meaning = ''] = hasMeanings ? m[3].split('\t') : [m[3]];
+        let [lyric, meaning = ''] = hasMeanings ? m[3].split('\t') : [m[3]], voice = null;
+        const tag = hasMeanings && lyric.match(/^\s*\{(MF|M|F|C)\}\s*/);
+        if (tag) { voice = tag[1]; lyric = lyric.slice(tag[0].length); }
         // <m:ss.xx> inside a line marks where a part of it (a half-line) starts, for Practice
         const bits = lyric.split(/<(\d+):(\d+(?:\.\d+)?)>/), parts = [];
         if (bits[0].trim()) parts.push({ t: null, text: Romanize(bits[0].trim()) });
@@ -149,15 +154,18 @@ const SongView = {
           t: moved(Number(m[1]) * 60 + Number(m[2])),
           text: parts.map(p => p.text).join(' '),
           parts: parts.length > 1 ? parts : null,
-          meaning: meaning.trim()
+          meaning: meaning.trim(),
+          voice
         };
       })
       .sort((a, b) => a.t - b.t);
+    let voice = null;
+    for (const x of stamps) voice = x.voice = x.voice || voice;
     const out = [];
     stamps.forEach((x, i) => {
       if (!x.text || x.t < -0.5 || x.t >= length - 0.5) return;
       const next = i + 1 < stamps.length ? stamps[i + 1].t : length;
-      out.push({ t: Math.max(0, x.t), end: Math.min(next, x.t + 12, length), text: x.text, parts: x.parts, meaning: x.meaning });
+      out.push({ t: Math.max(0, x.t), end: Math.min(next, x.t + 12, length), text: x.text, parts: x.parts, meaning: x.meaning, voice: x.voice });
     });
     return out;
   },
@@ -165,7 +173,7 @@ const SongView = {
   render() {
     const list = $('recLyList');
     list.textContent = '';
-    let end = 0;
+    let end = 0, voice = null;
     this.lines.forEach((l, i) => {
       if (l.t - end > 7) {
         const rest = document.createElement('li');
@@ -174,6 +182,13 @@ const SongView = {
         list.append(rest);
       }
       end = l.end;
+      if (l.voice && l.voice !== voice) { // who sings from here
+        const who = document.createElement('li');
+        who.className = `ly-voice v-${l.voice.toLowerCase()}`;
+        who.textContent = SongView.VOICES[l.voice];
+        list.append(who);
+      }
+      voice = l.voice;
       const li = document.createElement('li'), b = document.createElement('button');
       b.textContent = l.text;
       if (l.meaning) {
@@ -185,6 +200,7 @@ const SongView = {
       }
       b.onclick = () => this.jump(i);
       li.dataset.i = i;
+      if (l.voice) li.className = `v-${l.voice.toLowerCase()}`;
       li.append(b);
       list.append(li);
       l.el = li;

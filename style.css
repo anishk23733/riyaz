@@ -1241,6 +1241,11 @@ button:focus:not(:focus-visible) { outline: none; }
 .ly-scroll li.cur > button { color: var(--text); }
 .ly-meaning { display: block; margin-top: 3px; font-size: 13px; font-weight: 400; color: var(--muted); }
 .ly-rest, .ly-note { padding: 6px 4px; font-size: 13px; color: var(--muted); }
+/* who sings: a label where the voice changes, and a thin bar beside each line */
+.ly-voice { margin-top: 10px; padding: 0 4px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.ly-scroll li.v-m > button, .ly-scroll li.v-f > button, .ly-scroll li.v-mf > button, .ly-scroll li.v-c > button { box-shadow: inset 3px 0 0 var(--who); padding-left: 10px; border-radius: 0 10px 10px 0; }
+.v-m { --who: #6fa8dc; } .v-f { --who: #e48fb4; } .v-mf { --who: var(--accent); } .v-c { --who: var(--muted); }
+.ly-voice.v-m, .ly-voice.v-f, .ly-voice.v-mf, .ly-voice.v-c { color: var(--who); }
 .ly-note .sn-btn { height: 30px; padding: 0 12px; border-radius: 15px; }
 .ly-back { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); height: 32px; padding: 0 14px; border-radius: 16px; white-space: nowrap; font-size: 13px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .rec.song .rec-controls #recPrev { order: -5; }
