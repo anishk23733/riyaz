@@ -44,7 +44,8 @@
   "lrc": {
    "id": 31376810,
    "shift": -1.3
-  }
+  },
+  "music": true
  },
  {
   "id": "film/gehra-hua",
@@ -237,7 +238,8 @@
   "lrc": {
    "id": 35288052,
    "shift": 0.2
-  }
+  },
+  "music": true
  },
  {
   "id": "film/kabira-encore",
@@ -275,7 +277,8 @@
   },
   "near": "Bilawal thaat",
   "thaat": "Bilawal",
-  "meaning": "https://lyricsraag.com/dagabaaz-re-lyrics-translation-dabangg-2-rahat-fateh-ali-khan-shreya-ghoshal/"
+  "meaning": "https://lyricsraag.com/dagabaaz-re-lyrics-translation-dabangg-2-rahat-fateh-ali-khan-shreya-ghoshal/",
+  "music": true
  },
  {
   "id": "film/aayat",
@@ -295,7 +298,8 @@
   },
   "raag": "Yaman",
   "near": "Yaman (music reviews)",
-  "meaning": "https://lyricsraag.com/aayat-bajirao-mastani-translation/"
+  "meaning": "https://lyricsraag.com/aayat-bajirao-mastani-translation/",
+  "music": true
  },
  {
   "id": "film/laal-ishq",
