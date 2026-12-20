@@ -948,6 +948,8 @@ function layout() {
   }
   track.classList.toggle('narrow', step < 80);
   track.classList.toggle('tiny', step < 46);
+  // short pads (sideways with Paltas open): the swara in the middle, no tags
+  track.classList.toggle('short', (rows ? rows.height : H) < 110);
   // the minimap fits between the two arrows (56px each, 14px gaps, its own 3px padding)
   const room = document.querySelector('.navbar').clientWidth - 2 * 56 - 2 * 14 - 6;
   mm = clamp(Math.floor(room / Math.max(1, pads.length)), 5, 12);

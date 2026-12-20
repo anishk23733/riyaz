@@ -1396,3 +1396,13 @@ body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + e
   .palta-view .pv-score { grid-column: 2; grid-row: 1 / -1; border-top: none; border-left: 1px solid var(--line-2); padding: 0 0 0 10px; }
   .palta-view .pv-notes { font-size: 17px; line-height: 1.4; }
 }
+
+/* short pads (app.js layout: under 110px, e.g. sideways with Paltas open): every swara in the middle
+   of its pad (or half), smaller, without its tag, whichever way Settings places it */
+#track.short .pad:not(.split), #track.short .pad.down { padding: 0; flex-direction: column; justify-content: center; }
+#track.short .pad.split { gap: 4px; }
+#track.short .pad.split .half, #track.short .pad.split .half.lo { padding: 0; flex-direction: column; justify-content: center; }
+#track.short .pad::before, #track.short .pad .half::before { display: none; }
+#track.short .pad .tag { display: none; }
+#track.short .pad .sw { font-size: 26px; }
+#track.short .pad.split .half .sw { font-size: 18px; }
