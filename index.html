@@ -165,10 +165,16 @@
       <div class="phrase-head">
         <span id="phraseTitle" class="strong"></span>
         <span class="grow"></span>
+        <div class="seg small-seg" role="group" aria-label="Show">
+          <button data-ptab="phrases">Phrases</button><button data-ptab="paltas">Paltas</button>
+        </div>
+      </div>
+      <div id="phraseOpts" class="phrase-opts">
         <div class="seg small-seg">
           <button data-pspeed="slow">Slow</button><button data-pspeed="medium">Medium</button><button data-pspeed="fast">Fast</button>
         </div>
       </div>
+      <div id="paltaOpts" class="phrase-opts" hidden></div>
       <div id="phraseList"></div>
     </div>
 
@@ -453,6 +459,7 @@
   <script src="drill.js"></script>
   <script src="phrases.js"></script>
   <script src="library.js"></script>
+  <script src="paltas.js"></script>
   <script src="exercises.js"></script>
   <script src="ragapaths.js"></script>
   <script src="classnotes.js"></script>

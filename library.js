@@ -135,8 +135,10 @@ const Lib = {
       if (p.i >= ev.length) {
         if (p.end > ahead) return;
         if (!this.looping()) { if (ctx.currentTime > p.end + 0.4) this.stop(); return; }
-        const beat = this.beatSec();
-        this.newPass(Tabla.playing && this.useTabla() ? this.nextStart(p.end + beat * 0.99) : p.end + 2 * beat);
+        const beat = this.beatSec(), tabla = Tabla.playing && this.useTabla();
+        // gapless (paltas): straight round again, on the next sam if the tabla plays
+        if (this.opts && this.opts.gapless) this.newPass(tabla ? this.nextStart(p.end - 1e-4) : p.end);
+        else this.newPass(tabla ? this.nextStart(p.end + beat * 0.99) : p.end + 2 * beat);
         continue;
       }
       const e = ev[p.i];
