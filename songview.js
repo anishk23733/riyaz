@@ -13,9 +13,24 @@ const SongView = {
 
   // Upright, any recording gets this layout; the lyrics and their tools are for film songs only.
   get on() { return this.portrait.matches && !$('recView').hidden && !!Rec.item; },
+  // Sideways, a film song's lyrics can stand beside the graph (the Lyrics button; on unless turned off).
+  side: localStorage.getItem('riyaz-side-lyrics') !== '0',
+  get film() { return !!Rec.item && Rec.item.kind === 'film'; },
+  get beside() { return !this.portrait.matches && !$('recView').hidden && this.film && this.side; },
   sync() {
     $('recView').classList.toggle('song', this.on);
-    $('recView').classList.toggle('film', !!Rec.item && Rec.item.kind === 'film');
+    $('recView').classList.toggle('film', this.film);
+    $('recView').classList.toggle('lyr', this.beside);
+    $('recLyBtn').hidden = this.portrait.matches || !this.film;
+    const shown = this.side && !Drill.on; // Practice has the phrase list there instead
+    $('recLyBtn').classList.toggle('sel', shown);
+    $('recLyBtn').setAttribute('aria-pressed', shown);
+  },
+  setSide(on) {
+    this.side = on;
+    try { localStorage.setItem('riyaz-side-lyrics', on ? '1' : '0'); } catch {}
+    if (on && Drill.on) Drill.toggle(false); // the words, not the phrase list
+    this.turn();
   },
 
   // A recording has just been loaded.
@@ -242,7 +257,7 @@ const SongView = {
     const on = this.lines.length > 0;
     $('recLine').disabled = !on;
     $('recLine').classList.toggle('sel', this.looping);
-    if (!on || !this.on) return;
+    if (!on || !(this.on || this.beside)) return;
     const c = this.at(Rec.now);
     if (c === this.cur) return;
     this.cur = c;
@@ -272,3 +287,4 @@ for (const ev of ['touchmove', 'wheel']) {
 }
 $('recLyBack').onclick = () => SongView.follow(true);
 $('recLine').onclick = () => SongView.loop();
+$('recLyBtn').onclick = () => SongView.setSide(Drill.on || !SongView.side);

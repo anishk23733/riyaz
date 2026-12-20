@@ -1239,6 +1239,25 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec.drill:not(.song) .rec-stage { grid-area: stage; }
 .rec.drill:not(.song) .rec-keys { grid-area: keys; }
 .rec.drill:not(.song) .rec-drill { grid-area: drill; }
+/* sideways lyrics: the graph and pads on the left, the words beside them, the controls below */
+.rec.lyr:not(.song):not(.drill) .rec-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 36%);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "over lyrics" "stage lyrics" "keys lyrics" "controls controls";
+  gap: 6px 10px;
+}
+.rec.lyr:not(.song):not(.drill) .rec-over { grid-area: over; }
+.rec.lyr:not(.song):not(.drill) .rec-stage { grid-area: stage; }
+.rec.lyr:not(.song):not(.drill) .rec-keys { grid-area: keys; }
+.rec.lyr:not(.song):not(.drill) .rec-lyrics { grid-area: lyrics; }
+.rec.lyr:not(.song):not(.drill) .rec-controls { grid-area: controls; }
+.rec.lyr:not(.song):not(.drill) .song-only:not([hidden]) { display: flex !important; }
+.rec.lyr:not(.song) #recLyBack[hidden] { display: none !important; }
+.rec.lyr:not(.song) #recLine { white-space: nowrap; align-items: center; }
+.rec.lyr:not(.song) #recLine.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
+@media (max-height: 500px) { .rec.lyr:not(.song) .ly-scroll li > button { font-size: 16px; padding: 5px 4px; } }
+#recLyBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 #recDrillBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 .dr-bar { flex: none; display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; }
 .dr-bar::-webkit-scrollbar { display: none; }

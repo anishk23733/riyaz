@@ -31,6 +31,7 @@ const Drill = {
     this.phase = 'idle';
     if (on) { Rec.loop = false; this.build(); this.pick(this.from, this.to, false); } else { Rec.clearAB(); }
     Rec.ui();
+    SongView.turn(); // the graph's room changes, and sideways the lyrics come and go
   },
 
   // A recording was opened, or its lyrics arrived.
@@ -292,6 +293,29 @@ const Drill = {
     Rec.play();
     this.show();
   },
+  // Play on through the whole song from where it is, the phrase being sung chosen and lit as it goes.
+  song() {
+    if (!this.chunks.length) return;
+    this.phase = 'song';
+    this.cur = -1;
+    Rec.play();
+    this.follow();
+  },
+  // The phrase sung now (or, between phrases, the next one) becomes the chosen one.
+  follow() {
+    const t = Rec.now, n = this.chunks.length;
+    let i = this.chunks.findIndex(c => c.end > t);
+    if (i < 0) i = n - 1;
+    const inside = t >= this.chunks[i].start;
+    const key = inside ? i : -1 - i;
+    if (key === this.cur) return;
+    this.cur = key;
+    this.from = this.to = i;
+    Rec.a = this.chunks[i].start;
+    Rec.b = this.chunks[i].end;
+    Rec.ui();
+    this.show(true);
+  },
   step(dir) {
     if (!this.chunks.length) return;
     const i = dir > 0 ? this.to + 1 : this.from - 1;
@@ -322,6 +346,9 @@ const Drill = {
         this.turnEnd = performance.now() + this.turnLen * 1000;
         this.show();
       }
+    } else if (this.phase === 'song') {
+      if (audio.paused) { this.phase = 'idle'; this.show(); return; } // stopped, or the song ended
+      this.follow();
     } else if (this.phase === 'turn') {
       if (!audio.paused) { this.phase = 'idle'; this.show(); return; } // played by hand
       const left = (this.turnEnd - performance.now()) / 1000;
@@ -340,14 +367,17 @@ const Drill = {
       const i = Number(c.el && c.el.dataset.i);
       if (!c.el) continue;
       c.el.classList.toggle('sel', i >= this.from && i <= this.to);
-      c.el.classList.toggle('playing', this.phase === 'listen' && i >= this.from && i <= this.to);
+      c.el.classList.toggle('playing', (this.phase === 'listen' && i >= this.from && i <= this.to) || (this.phase === 'song' && this.cur === i));
     }
     const msg = !has ? '' : this.phase === 'listen' ? 'Listen…' : this.phase === 'turn' ? 'Your turn: sing it' :
+      this.phase === 'song' ? (this.cur >= 0 ? `Phrase ${this.cur + 1} of ${n}` : `Next: phrase ${-this.cur} of ${n}`) :
       this.to > this.from ? `${this.to - this.from + 1} phrases chosen` : `Phrase ${this.from + 1} of ${n}`;
     $('drMsg').textContent = msg;
     $('drTurn').classList.toggle('on', this.phase === 'turn');
     if (this.phase !== 'turn') $('drFill').style.width = '0';
     $('drPlay').textContent = this.phase === 'listen' ? 'Stop' : 'Listen';
+    $('drSong').textContent = this.phase === 'song' ? 'Stop' : 'Play song';
+    $('drSong').classList.toggle('sel', this.phase === 'song');
     $('drPrev').disabled = !has || this.from === 0;
     $('drNext').disabled = !has || this.to >= n - 1;
     $('drMore').disabled = !has || this.to >= n - 1;
@@ -365,6 +395,7 @@ const Drill = {
 
 $('recDrillBtn').onclick = () => Drill.toggle();
 $('drPlay').onclick = () => { if (Drill.phase === 'listen') { Rec.audio.pause(); Drill.phase = 'idle'; Drill.show(); } else Drill.listen(); };
+$('drSong').onclick = () => { if (Drill.phase === 'song') { Rec.audio.pause(); Drill.phase = 'idle'; Drill.show(); } else Drill.song(); };
 $('drPrev').onclick = () => Drill.step(-1);
 $('drNext').onclick = () => Drill.step(1);
 $('drMore').onclick = () => Drill.grow(1);
