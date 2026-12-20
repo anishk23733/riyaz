@@ -1317,19 +1317,19 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec.drill:not(.song) .rec-keys { grid-area: keys; }
 .rec.drill:not(.song) .rec-drill { grid-area: drill; }
 /* sideways lyrics: the graph and pads on the left, the words beside them, the controls below */
-.rec.lyr:not(.song):not(.drill) .rec-player {
+.rec.lyr:not(.song):not(.drill):not(.writer) .rec-player {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 36%);
   grid-template-rows: auto minmax(0, 1fr) auto auto;
   grid-template-areas: "over lyrics" "stage lyrics" "keys lyrics" "controls controls";
   gap: 6px 10px;
 }
-.rec.lyr:not(.song):not(.drill) .rec-over { grid-area: over; }
-.rec.lyr:not(.song):not(.drill) .rec-stage { grid-area: stage; }
-.rec.lyr:not(.song):not(.drill) .rec-keys { grid-area: keys; }
-.rec.lyr:not(.song):not(.drill) .rec-lyrics { grid-area: lyrics; }
-.rec.lyr:not(.song):not(.drill) .rec-controls { grid-area: controls; }
-.rec.lyr:not(.song):not(.drill) .song-only:not([hidden]) { display: flex !important; }
+.rec.lyr:not(.song):not(.drill):not(.writer) .rec-over { grid-area: over; }
+.rec.lyr:not(.song):not(.drill):not(.writer) .rec-stage { grid-area: stage; }
+.rec.lyr:not(.song):not(.drill):not(.writer) .rec-keys { grid-area: keys; }
+.rec.lyr:not(.song):not(.drill):not(.writer) .rec-lyrics { grid-area: lyrics; }
+.rec.lyr:not(.song):not(.drill):not(.writer) .rec-controls { grid-area: controls; }
+.rec.lyr:not(.song):not(.drill):not(.writer) .song-only:not([hidden]) { display: flex !important; }
 .rec.lyr:not(.song) #recLyBack[hidden] { display: none !important; }
 .rec.lyr:not(.song) #recLine { white-space: nowrap; align-items: center; }
 .rec.lyr:not(.song) #recLine.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
@@ -1412,3 +1412,35 @@ body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + e
 #track.short .pad .tag { display: none; }
 #track.short .pad .sw { font-size: 26px; }
 #track.short .pad.split .half .sw { font-size: 18px; }
+
+/* ---------- writing notes by ear (writer.js): laid out like Practice ---------- */
+.rec-writer { display: none; }
+.rec.writer .rec-writer { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow-y: auto; }
+.rec.writer .rec-controls, .rec.writer .rec-lyrics, .rec.song.film.writer .rec-lyrics.song-only:not([hidden]) { display: none !important; }
+.rec.song .rec-writer { order: 3; flex: 1; }
+.rec.writer:not(.song) .rec-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 40%);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "over writer" "stage writer" "keys writer";
+  gap: 6px 10px;
+}
+.rec.writer:not(.song) .rec-over { grid-area: over; }
+.rec.writer:not(.song) .rec-stage { grid-area: stage; }
+.rec.writer:not(.song) .rec-keys { grid-area: keys; }
+.rec.writer:not(.song) .rec-writer { grid-area: writer; }
+#recWriteBtn.sel, #wrLoopNote.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
+.wr-where { font-size: 12px; color: var(--muted); white-space: nowrap; margin-left: auto; font-variant-numeric: tabular-nums; }
+.wr-head { display: flex; align-items: baseline; gap: 8px; font-size: 13px; }
+.wr-head span { font-size: 11px; color: var(--muted); }
+.wr-chips { display: flex; flex-wrap: wrap; gap: 5px; min-height: 34px; align-content: flex-start; }
+.wr-chip { min-width: 34px; height: 34px; padding: 0 7px; border-radius: 9px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font-size: 17px; letter-spacing: .04em; }
+.wr-chip.tried { border-style: dashed; border-color: #5a5a62; background: transparent; }
+.wr-chip.open { color: #6d6b66; }
+.wr-chip.skip { color: #6d6b66; text-decoration: line-through; }
+.wr-chip.cur { border-color: #6fd3ff; background: #12303d; }
+.wr-empty { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.wr-msg { font-size: 12px; color: #6fd3ff; min-height: 16px; overflow-wrap: anywhere; }
+.wr-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.wr-actions .sn-btn { padding: 0 10px; }
+.wr-copy { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }

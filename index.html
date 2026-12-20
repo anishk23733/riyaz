@@ -401,6 +401,7 @@
         <div class="rt-row">
         <button id="recSingBtn" class="sn-btn" aria-pressed="false" title="Sing over the song: your voice drawn over the singer's">Sing</button>
         <button id="recSingClear" class="sn-btn" title="Clear your voice from the whole song" hidden>Clear</button>
+        <button id="recWriteBtn" class="sn-btn" aria-pressed="false" title="Write down the notes by ear: loop a note, play pads until one matches, keep it">Notes</button>
         <button id="recDrillBtn" class="sn-btn" aria-pressed="false" title="Learn it phrase by phrase: listen, then sing it back">Practice</button>
         <button id="recLyBtn" class="sn-btn" aria-pressed="false" title="The lyrics beside the graph" hidden>Lyrics</button>
         <button id="recTop" class="sn-btn" title="Go to the highest note"></button>
@@ -437,6 +438,28 @@
           <div class="seg small-seg sn-axis dr-then" role="group" aria-label="After your turn"><button data-then="wait">Wait</button><button data-then="again">Repeat</button><button data-then="next">Go on</button></div>
         </div>
         <div id="drList" class="dr-list"></div>
+      </div>
+      <!-- Notes: write the notes down by ear (writer.js) -->
+      <div id="recWriter" class="rec-writer">
+        <div class="dr-bar">
+          <button id="wrPrev" class="sn-btn" aria-label="Previous phrase">⏮</button>
+          <button id="wrPlay" class="sn-btn rec-play">Play</button>
+          <button id="wrNext" class="sn-btn" aria-label="Next phrase">⏭</button>
+          <button id="wrLoopNote" class="sn-btn" title="Go round just the note you're on, or the whole phrase">↻ This note</button>
+          <span id="wrWhere" class="wr-where"></span>
+        </div>
+        <div class="wr-head"><b>Tried</b><span id="wrTriedHint"></span></div>
+        <div id="wrTried" class="wr-chips wr-tried"></div>
+        <div class="wr-head"><b>Written</b><span id="wrCount"></span></div>
+        <div id="wrSlots" class="wr-chips wr-slots"></div>
+        <div id="wrMsg" class="wr-msg" role="status"></div>
+        <div class="wr-actions">
+          <button id="wrErase" class="sn-btn">Erase</button>
+          <button id="wrSkip" class="sn-btn" title="The tracker took a slide or a breath for a note: leave it out">Not a note</button>
+          <button id="wrAdd" class="sn-btn" title="A note the tracker missed: add one at the playhead">＋ Note here</button>
+          <button id="wrCopy" class="sn-btn wr-copy">Copy</button>
+          <button id="wrCopyAll" class="sn-btn" title="Every phrase you've written in, with its time">Copy all</button>
+        </div>
       </div>
       <div class="rec-controls">
         <button id="recPrev" class="sn-btn" aria-label="Previous phrase">⏮</button>
@@ -479,6 +502,7 @@
   <script src="romanize.js"></script>
   <script src="songview.js"></script>
   <script src="drill.js"></script>
+  <script src="writer.js"></script>
   <script src="phrases.js"></script>
   <script src="library.js"></script>
   <script src="paltas.js"></script>

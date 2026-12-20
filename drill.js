@@ -24,6 +24,7 @@ const Drill = {
   LONG: 8,        // wordless singing (an aalap) is cut further until no phrase is longer than this
 
   toggle(on = !this.on) {
+    if (on && typeof Writer !== 'undefined' && Writer.on) Writer.toggle(false);
     this.on = on;
     $('recView').classList.toggle('drill', on);
     $('recDrillBtn').classList.toggle('sel', on);

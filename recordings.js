@@ -235,6 +235,7 @@ const Rec = {
     this.buildKeys();
     this.drawOverview();
     Drill.reset();
+    Writer.reset();
     cancelAnimationFrame(this.raf);
     const tick = () => { this.raf = requestAnimationFrame(tick); this.frame(); };
     tick();
@@ -457,7 +458,8 @@ const Rec = {
     const lo = clamp(at(0.01), -12, -5), hi = clamp(this.top ? this.top.n - sa : at(0.99), 12, 31);
     const upright = SongView.on;
     const all = [];
-    for (let i = lo; i <= hi; i++) if (!upright || !RF.mod12(i) || this.scale.has(RF.mod12(i))) all.push(i); // Sa always
+    const writing = typeof Writer !== 'undefined' && Writer.on, every = upright && writing; // writing by ear: any of the twelve
+    for (let i = lo - (writing ? 2 : 0); i <= hi + (writing ? 2 : 0); i++) if (!upright || every || !RF.mod12(i) || this.scale.has(RF.mod12(i))) all.push(i); // Sa always
     // upright there's height to spare: rows of roomy pads, low at the bottom, each row from a Sa or Pa where it can
     const count = upright ? (all.length > 20 ? 3 : 2) : 1, cuts = [0];
     for (let r = 1; r < count; r++) {
@@ -476,14 +478,14 @@ const Rec = {
       const swara = swaraText(LETTERS[off], Math.floor(i / 12));
       b.innerHTML = `<span>${swara}</span><small>${this.western(n)}</small>`;
       b.setAttribute('aria-label', `${swara} ${this.western(n)}`);
-      this.press(b, 69 + n + this.shift);
+      this.press(b, 69 + n + this.shift, n);
       rows[cuts.filter(c => c <= j).length - 1].appendChild(b);
       this.keys.set(n, b);
     }
   },
 
-  // Holding a pad sounds it on the harmonium.
-  press(b, midi) {
+  // Holding a pad sounds it on the harmonium (and, writing notes, lists it under Tried).
+  press(b, midi, n) {
     let voice = null;
     const up = () => { if (voice) voice.stop(false); voice = null; b.classList.remove('down'); };
     b.addEventListener('pointerdown', e => {
@@ -493,6 +495,7 @@ const Rec = {
       b.setPointerCapture(e.pointerId);
       voice = harmoniumVoice(midi);
       b.classList.add('down');
+      if (typeof Writer !== 'undefined') Writer.played(n);
     });
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
@@ -533,6 +536,7 @@ const Rec = {
     $('recFrom').disabled = this.a == null;
     $('recClearAB').hidden = this.a == null;
     if (typeof SingOver !== 'undefined') SingOver.ui();
+    if (typeof Writer !== 'undefined') Writer.render();
   },
 
   frame() {
@@ -546,6 +550,8 @@ const Rec = {
     const info = `${this.time(this.now)} / ${this.time(this.length)}` + (this.loops ? ` · loop ${this.loops + 1}` : '');
     if ($('recInfo').textContent !== info) $('recInfo').textContent = info;
     this.harmFrame();
+    Writer.frame();
+    if (Writer.on && $('wrPlay').textContent !== label) $('wrPlay').textContent = label;
     SingOver.sample();
     SongView.frame();
     this.draw();
@@ -662,6 +668,7 @@ const Rec = {
     // the voice
     g.save();
     g.beginPath(); g.rect(gutter, 0, W - gutter, H); g.clip();
+    Writer.draw(g, t0, t1, H, xOf, yOf); // writing notes: yours, under the singer's line
     // unsure readings first, as faint dots
     g.fillStyle = 'rgba(242, 163, 58, .45)';
     for (let i = i0; i < i1; i++) {
