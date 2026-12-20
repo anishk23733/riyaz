@@ -34,6 +34,7 @@ const Rec = {
   audio: new Deck($('recAudio')),
   scale: null, share: [], top: null, // the notes in use (from Sa), and the highest one held
   keys: new Map(), lit: null, // the pads / keys under the timeline, by semitones from A4
+  tune: [], hv: null, hseg: null, // the sung notes as harmonium keys, its voice and the note it's on
 
   // What's remembered for each recording: pitch shift, speed, position and highest note.
   memory() {
@@ -68,6 +69,7 @@ const Rec = {
   leave() {
     if (!this.item) return;
     this.audio.pause();
+    this.harmOff();
     Awake.set(false);
     this.remember({ at: this.audio.currentTime });
     cancelAnimationFrame(this.raf);
@@ -217,7 +219,9 @@ const Rec = {
     $('recTools').hidden = false;
     $('recName').textContent = `${item.kind === 'film' ? item.title : item.raga} · ${item.artist}`;
     $('recSub').textContent = this.about();
-    $('recTrack').hidden = !item.voice;
+    $('recTrack').querySelector('[data-track="voice"]').hidden = !item.voice;
+    this.harmOff();
+    this.tune = this.keysFor();
     SongView.open(item);
     this.track = 'audio';
     this.source(m.at || 0, false);
@@ -309,15 +313,72 @@ const Rec = {
     document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('sel', Number(b.dataset.speed) === v));
     this.audio.set(v, this.shift);
   },
-  // The full recording, or the separated voice alone.
+  // The full recording, the separated voice alone, or its notes on the harmonium. For the
+  // harmonium the recording plays on unheard, so it keeps the time.
   setTrack(name) {
     if (name === this.track) return;
+    const file = this.file;
     this.track = name;
-    this.source(this.now, !this.audio.paused);
+    this.audio.muted = name === 'harm';
+    this.harmOff();
+    if (this.file !== file) this.source(this.now, !this.audio.paused);
     this.ui();
   },
+  get file() { return this.track === 'voice' ? 'voice' : 'audio'; },
   source(at, playing) {
-    this.audio.load(`library/${this.item.id}/${this.track}.${this.item.ext || 'm4a'}`, this.length, at, playing);
+    this.audio.muted = this.track === 'harm';
+    this.audio.load(`library/${this.item.id}/${this.file}.${this.item.ext || 'm4a'}`, this.length, at, playing);
+  },
+
+  // The sung line as a harmonium player would play it: each reading put on its nearest key, a key
+  // kept through vibrato and slides until the voice is clearly on another, notes too short to be
+  // heard (a slide passing through) folded into the one before, and breaths under 0.12 s bridged.
+  keysFor() {
+    const out = [], hop = this.hop, off = this.an.offset;
+    let cur = null;
+    for (let i = 0; i < this.cents.length; i++) {
+      const c = this.cents[i];
+      if (c == null) { cur = null; continue; }
+      const x = (c - off) / 100;
+      if (cur == null || Math.abs(x - cur) > 0.7) cur = Math.round(x);
+      const t = i * hop, last = out[out.length - 1];
+      if (last && last.n === cur && t - last.end < 0.12) last.end = t + hop;
+      else out.push({ n: cur, start: t, end: t + hop });
+    }
+    const keys = [];
+    for (const k of out) {
+      const last = keys[keys.length - 1], joined = last && k.start - last.end < 0.12;
+      if (k.end - k.start >= 0.08) {
+        if (joined) last.end = k.start; // legato: one key straight into the next
+        keys.push(k);
+      } else if (joined) last.end = k.end;
+    }
+    // runs that came out the same key again once a short one was folded in
+    return keys.reduce((a, k) => {
+      const last = a[a.length - 1];
+      if (last && last.n === k.n && k.start - last.end < 0.12) last.end = k.end; else a.push({ ...k });
+      return a;
+    }, []);
+  },
+  // Each frame: sound the key under the playhead. A key straight after another changes like a
+  // harmonium player's finger (legato, no slide); after a rest it speaks afresh.
+  harmFrame() {
+    if (this.track !== 'harm' || this.audio.paused) { this.harmOff(); return; }
+    const t = this.now, T = this.tune;
+    let lo = 0, hi = T.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (T[m].end <= t) lo = m + 1; else hi = m; }
+    const k = T[lo] && T[lo].start <= t ? T[lo] : null;
+    if (k === this.hseg) return;
+    const prev = this.hseg;
+    this.hseg = k;
+    if (!k) { this.harmOff(); return; }
+    const midi = 69 + k.n + this.shift;
+    if (this.hv && prev && k.start - prev.end < 0.01) this.hv.jumpTo(midi);
+    else { if (this.hv) this.hv.stop(true); this.hv = harmoniumVoice(midi); }
+  },
+  harmOff() {
+    if (this.hv) this.hv.stop(false);
+    this.hv = this.hseg = null;
   },
   play() { this.audio.play(); },
 
@@ -328,6 +389,7 @@ const Rec = {
     this.remember({ shift: n });
     this.ui();
     this.buildKeys();
+    this.harmOff(); // picked up again at the new pitch
     this.audio.set(this.rate, n);
   },
   // How far what you hear runs behind the player's own clock.
@@ -475,6 +537,7 @@ const Rec = {
     if ($('recPlay').textContent !== label) $('recPlay').textContent = label;
     const info = `${this.time(this.now)} / ${this.time(this.length)}` + (this.loops ? ` · loop ${this.loops + 1}` : '');
     if ($('recInfo').textContent !== info) $('recInfo').textContent = info;
+    this.harmFrame();
     SongView.frame();
     this.draw();
     this.light();

@@ -40,6 +40,7 @@ class Deck extends EventTarget {
     this.at = 0;          // where to be, while nothing is running
     this.job = 0;         // bumped to drop whatever is still loading or queued
     this.opening = false; // the element is still reading a new file
+    this.quiet = false;   // keeps time without sounding (the harmonium plays the notes instead)
     this.nodes = new Set();
     this.pieces = new Map();
     el.addEventListener('loadedmetadata', () => {
@@ -48,6 +49,14 @@ class Deck extends EventTarget {
       if (this.wanted && !this.on) el.play().catch(() => this.fail());
     });
     el.addEventListener('ended', () => { if (!this.on) this.dispatchEvent(new Event('ended')); });
+  }
+
+  // Silence it but keep it running, as a clock. (A phone ignores an element's volume, not its mute.)
+  get muted() { return this.quiet; }
+  set muted(on) {
+    this.quiet = on;
+    this.el.muted = on;
+    if (this.out) this.out.gain.value = on ? 0 : 1;
   }
 
   get changed() { return !!this.shift || this.rate !== 1; }
@@ -141,7 +150,9 @@ class Deck extends EventTarget {
         this.ctx = new (window.AudioContext || window.webkitAudioContext)();
         this.ready = this.ctx.audioWorklet.addModule('pitchshift.js').then(() => {
           this.shifter = new AudioWorkletNode(this.ctx, 'pitch-shift', { outputChannelCount: [1] });
-          this.shifter.connect(this.ctx.destination);
+          this.out = this.ctx.createGain();
+          this.out.gain.value = this.quiet ? 0 : 1;
+          this.shifter.connect(this.out).connect(this.ctx.destination);
         });
       } catch (e) { this.ready = Promise.reject(e); }
       this.ready.catch(() => {});
