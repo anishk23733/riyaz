@@ -349,26 +349,6 @@
   "guide": true
  },
  {
-  "id": "film/pehli-dafa",
-  "artist": "Atif Aslam",
-  "raga": "",
-  "title": "Pehli Dafa",
-  "seconds": 298.8,
-  "voice": true,
-  "music": true,
-  "guide": true,
-  "source": "https://www.youtube.com/watch?v=NLa4KbumdAY",
-  "kind": "film",
-  "film": "Pehli Dafa (single)",
-  "sa": 4,
-  "key": "E major",
-  "lrc": {
-   "id": 20149273,
-   "shift": 0
-  },
-  "meaning": "https://lyricstranslate.com/en/pehli-dafa-first-time.html"
- },
- {
   "id": "film/raabta",
   "artist": "Arijit Singh",
   "raga": "",
@@ -387,6 +367,26 @@
    "shift": 0
   },
   "meaning": "https://lyricsraag.com/raabta-kehte-hain-khuda-ne-translation-agent-vinod/"
+ },
+ {
+  "id": "film/pehli-dafa",
+  "artist": "Atif Aslam",
+  "raga": "",
+  "title": "Pehli Dafa",
+  "seconds": 298.8,
+  "voice": true,
+  "music": true,
+  "guide": true,
+  "source": "https://www.youtube.com/watch?v=NLa4KbumdAY",
+  "kind": "film",
+  "film": "Pehli Dafa (single)",
+  "sa": 4,
+  "key": "E major",
+  "lrc": {
+   "id": 20149273,
+   "shift": 0
+  },
+  "meaning": "https://lyricstranslate.com/en/pehli-dafa-first-time.html"
  },
  {
   "id": "film/ye-tune-kya-kiya-arijit-singh-version",
@@ -421,6 +421,21 @@
   "meaning": "http://www.bollymeaning.com/2014/09/manva-lage-lyrics-translation-happy.html"
  },
  {
+  "id": "film/pehli-nazar-mein",
+  "artist": "Atif Aslam",
+  "raga": "",
+  "title": "Pehli Nazar Mein",
+  "seconds": 216.3,
+  "voice": true,
+  "music": true,
+  "guide": true,
+  "source": "https://www.youtube.com/watch?v=JBCx0QyP8VQ",
+  "kind": "film",
+  "film": "Race",
+  "sa": 10,
+  "key": "A♯ major"
+ },
+ {
   "id": "film/jeena-jeena",
   "artist": "Atif Aslam",
   "raga": "",
@@ -439,21 +454,6 @@
    "shift": 0.1
   },
   "meaning": "https://www.bollymeaning.com/2015/01/seekha-maine-jeena-jeena-lyrics.html"
- },
- {
-  "id": "film/pehli-nazar-mein",
-  "artist": "Atif Aslam",
-  "raga": "",
-  "title": "Pehli Nazar Mein",
-  "seconds": 216.3,
-  "voice": true,
-  "music": true,
-  "guide": true,
-  "source": "https://www.youtube.com/watch?v=JBCx0QyP8VQ",
-  "kind": "film",
-  "film": "Race",
-  "sa": 10,
-  "key": "A♯ major"
  },
  {
   "id": "film/tum-jo-aaye",
@@ -476,26 +476,6 @@
   "meaning": "https://hindikala.com/once-upon-a-time-in-mumbaai-2010-tum-jo-aaye-zindgi-mein-lyrics/"
  },
  {
-  "id": "film/samjhawan",
-  "artist": "Arijit Singh, Shreya Ghoshal",
-  "raga": "",
-  "title": "Samjhawan",
-  "seconds": 265.0,
-  "voice": true,
-  "music": true,
-  "guide": true,
-  "source": "https://www.youtube.com/watch?v=H2f7MZaw3Yo",
-  "kind": "film",
-  "film": "Humpty Sharma Ki Dulhania",
-  "sa": 4,
-  "key": "E major",
-  "lrc": {
-   "id": 6646479,
-   "shift": 0.0
-  },
-  "meaning": "http://www.bollymeaning.com/2014/07/main-tenu-samjhawan-ki-lyrics.html"
- },
- {
   "id": "film/agar-tum-saath-ho",
   "artist": "Alka Yagnik, Arijit Singh",
   "raga": "",
@@ -514,6 +494,46 @@
    "shift": -0.35
   },
   "meaning": "https://www.bollymeaning.com/2015/10/agar-tum-sath-ho-lyrics-tamasha.html"
+ },
+ {
+  "id": "film/ye-tune-kya-kiya",
+  "artist": "Javed Bashir",
+  "raga": "",
+  "title": "Ye Tune Kya Kiya",
+  "seconds": 314.8,
+  "voice": true,
+  "music": true,
+  "guide": true,
+  "source": "https://www.youtube.com/watch?v=ZBRHiXYMxYI",
+  "kind": "film",
+  "film": "Once Upon a Time in Mumbai Dobaara!",
+  "sa": 7,
+  "key": "G major",
+  "lrc": {
+   "id": 33323033,
+   "shift": 0
+  },
+  "meaning": "https://www.bollymeaning.com/2013/07/ye-tune-kya-kiya-lyrics-translation.html"
+ },
+ {
+  "id": "film/samjhawan",
+  "artist": "Arijit Singh, Shreya Ghoshal",
+  "raga": "",
+  "title": "Samjhawan",
+  "seconds": 265.0,
+  "voice": true,
+  "music": true,
+  "guide": true,
+  "source": "https://www.youtube.com/watch?v=H2f7MZaw3Yo",
+  "kind": "film",
+  "film": "Humpty Sharma Ki Dulhania",
+  "sa": 4,
+  "key": "E major",
+  "lrc": {
+   "id": 6646479,
+   "shift": 0.0
+  },
+  "meaning": "http://www.bollymeaning.com/2014/07/main-tenu-samjhawan-ki-lyrics.html"
  },
  {
   "id": "film/tose-naina",
