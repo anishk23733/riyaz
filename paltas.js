@@ -68,7 +68,6 @@ function paltaNotes(r) {
   }
   return out;
 }
-const fullRagas = () => [...ALL_RAGAS.values()].filter(r => paltaNotes(r));
 
 // ---------- one line -> beats ----------
 // "SRSR SR-[GM]" -> [{notes:[{l,oct}]}, {hold}, …, {group:[…], beats}] totalling 8 beats
@@ -86,7 +85,7 @@ function paltaUnits(line, map) {
   return units;
 }
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
-const noteStr = (n, ask) => (ask ? '?' : '') + n.l + (n.oct ? "'" : '');
+const noteStr = (n, ask) => (ask ? '?' : '') + n.l + (n.oct < 0 ? '.' : n.oct > 0 ? "'" : '');
 // as the Library's notation: beats separated by spaces, ? = your turn (shown, not played)
 function unitsNotation(units, ask) {
   const out = [];
@@ -120,40 +119,115 @@ function unitsHTML(units, base) {
   return beats.map((b, k) => k && units.spaces?.includes(k) ? ' ' + b : b).join('');
 }
 
+// ---------- paltas in a raga's own movement ----------
+// For ragas whose aaroh and avaroh go straight up and straight down (Yaman, Bhupali, Malkauns…):
+// each pattern climbs only through the aaroh and comes down only through the avaroh, so Yaman goes
+// up Ṇ R G M D N Ṡ (no P) and down with P, and Bhupali never touches m or N.
+// p = steps along the raga's ladder, started from each of its notes in turn.
+const RAGA_PATTERNS = [
+  { name: 'Threes', p: [0, 1, 2] },
+  { name: 'Fours', p: [0, 1, 2, 3] },
+  { name: 'Skips', p: [0, 2] },
+  { name: 'Skip and back', p: [0, 2, 1] },
+  { name: 'Threes reversed', p: [2, 1, 0] },
+  { name: 'Doubled', p: [0, 0, 1, 1] },
+  { name: 'Up and back', p: [0, 1, 2, 1] },
+  { name: 'Leap and return', p: [0, 3, 2, 1] },
+  { name: 'Pair, then run', p: [0, 1, 0, 1, 2, 3] },
+  { name: 'Fives', p: [0, 1, 2, 3, 4] },
+  { name: 'Step and skip', p: [0, 1, 3] },
+  { name: 'Skip and step', p: [0, 2, 3] },
+  { name: 'Lean on the first', p: [0, 0, 1, 2] },
+  { name: 'Lean on the last', p: [0, 1, 2, 2] },
+];
+const ladder = str => [...str.matchAll(/([SrRgGmMPdDnN])([.']?)/g)].map(m => ({ l: m[1], oct: m[2] === '.' ? -1 : m[2] === "'" ? 1 : 0 }));
+const pitchOf = n => n.oct * 12 + OFF[n.l];
+// { up, down } ladders, or null if the raga turns back on itself (vakra) or isn't a raga
+function ragaLadders(r) {
+  if (!r || r.isFree || r.isThaat) return null;
+  const up = ladder(r.aaroh), down = ladder(r.avaroh);
+  const straight = (a, dir) => a.length > 3 && a.every((n, i) => !i || dir * (pitchOf(n) - pitchOf(a[i - 1])) > 0);
+  return straight(up, 1) && straight(down, -1) ? { up, down } : null;
+}
+function patternGroups(lad, p) {
+  const top = Math.max(...p), out = [];
+  for (let i = 0; i + top < lad.length; i++) out.push(p.map(k => lad[i + k]));
+  return out;
+}
+// Within each group, every step up must use notes of the aaroh and every step down notes of the
+// avaroh (Yaman's "P D N" is out: no P going up). A pattern that can't keep to that is left out.
+function fitsRaga(groups, L) {
+  const upSet = new Set(L.up.map(n => n.l)), downSet = new Set(L.down.map(n => n.l));
+  return groups.every(g => g.every((n, k) => {
+    if (!k) return true;
+    const d = pitchOf(n) - pitchOf(g[k - 1]);
+    const set = d > 0 ? upSet : d < 0 ? downSet : null;
+    return !set || (set.has(n.l) && set.has(g[k - 1].l));
+  }));
+}
+function ragaPatternGroups(r, pt) {
+  const L = ragaLadders(r);
+  if (!L) return null;
+  const up = patternGroups(L.up, pt.p), down = patternGroups(L.down, pt.p);
+  return up.length && down.length && fitsRaga(up, L) && fitsRaga(down, L) ? { up, down } : null;
+}
+// groups -> lines of about 8 notes, for the bar at the bottom and for singing back
+function groupLines(groups, label) {
+  const per = Math.max(1, Math.round(8 / groups[0].length)), lines = [];
+  for (let i = 0; i < groups.length; i += per) {
+    const units = [];
+    units.spaces = [];
+    for (const g of groups.slice(i, i + per)) { if (units.length) units.spaces.push(units.length); g.forEach(n => units.push({ note: n })); }
+    lines.push({ units, label });
+  }
+  return lines;
+}
+
+// Every palta in the list: { key, name, lines(r) -> [{ units, label }] }
+const sheetItem = p => ({
+  key: 's' + p.n, name: 'Palta ' + String(p.n).padStart(2, '0'), short: String(p.n).padStart(2, '0'),
+  lines: r => { const map = paltaNotes(r); return p.lines.map((l, k) => ({ units: paltaUnits(l, k < 2 ? map.up : map.down), label: 'line ' + (k + 1) })); },
+});
+const ragaItem = (pt, i) => ({
+  key: 'g' + i, name: pt.name,
+  fits: r => !!ragaPatternGroups(r, pt),
+  lines: r => { const G = ragaPatternGroups(r, pt); return [...groupLines(G.up, 'going up'), ...groupLines(G.down, 'coming down')]; },
+});
+const SHEET_ITEMS = PALTAS.map(sheetItem), RAGA_ITEMS = RAGA_PATTERNS.map(ragaItem);
+const paltaRagas = () => [...ALL_RAGAS.values()].filter(r => paltaNotes(r) || ragaLadders(r));
+
 // The whole palta for the player, and where each line's notes are numbered.
-function buildPalta(p, r, echo) {
-  const map = paltaNotes(r);
+function buildPalta(item, r, echo) {
   const parts = [], segs = [];
   let ti = 0;
-  p.lines.forEach((line, k) => {
-    const units = paltaUnits(line, k < 2 ? map.up : map.down);
+  for (const { units, label } of item.lines(r)) {
     const count = units.reduce((s, u) => s + (u.note ? 1 : u.group ? u.group.length : 0), 0);
     for (const ask of echo ? [false, true] : [false]) {
       parts.push(unitsNotation(units, ask));
-      segs.push({ line: k, ask, from: ti, to: ti + count, units });
+      segs.push({ label, ask, from: ti, to: ti + count, units });
       ti += count;
     }
-  });
+  }
   const notes = parts.join(' ');
-  return { entry: { raga: r.name, name: 'Palta ' + String(p.n).padStart(2, '0'), notes, parsed: parseNotes(notes), palta: p }, segs };
+  return { entry: { raga: r.name, name: item.name, notes, parsed: parseNotes(notes), item }, segs };
 }
 
 // ---------- playing ----------
 let paltaNow = null; // { entry, segs, seg, held }
-const paltaPlaying = p => Lib.playing && paltaNow && Lib.entry === paltaNow.entry && (!p || paltaNow.entry.palta === p);
+const paltaPlaying = it => Lib.playing && paltaNow && Lib.entry === paltaNow.entry && (!it || paltaNow.entry.item.key === it.key);
 
 function showPaltaLine(si) {
   const pn = paltaNow, s = pn.segs[si];
   pn.seg = si;
-  $('npLabel').textContent = `${pn.entry.name} · ${s.ask ? 'your turn' : 'line ' + (s.line + 1)}`;
+  $('npLabel').textContent = `${pn.entry.name} · ${s.ask ? 'your turn' : s.label}`;
   $('npTokens').innerHTML = unitsHTML(s.units, s.from);
   $('npTokens').classList.toggle('ask', s.ask);
 }
 
-function playPalta(p) {
+function playPalta(item) {
   const r = currentRaga();
   const echo = !!S.paltaEcho;
-  const { entry, segs } = buildPalta(p, r, echo);
+  const { entry, segs } = buildPalta(item, r, echo);
   const byTi = new Map(entry.parsed.events.map(e => [e.ti, e]));
   if (paltaNow) showHeld(paltaNow.held, null);
   paltaNow = { entry, segs, seg: -1, held: { heldEl: null } };
@@ -193,7 +267,6 @@ function playPalta(p) {
 // ---------- the Paltas tab of the phrase panel ----------
 function renderPaltas() {
   const r = currentRaga();
-  const map = paltaNotes(r);
   const opts = $('paltaOpts');
   const lay = S.paltaLay || 1;
   opts.innerHTML = `
@@ -225,34 +298,52 @@ function renderPaltas() {
   });
 
   const list = $('phraseList');
-  if (!map) {
-    const have = new Set((r.aaroh + r.avaroh).match(/[SrRgGmMPdDnN]/g).map(l => DEGREE[l])).size;
-    list.innerHTML = `<div class="pl-none">Paltas go through all seven swaras, and ${esc(r.isFree ? 'free play has no raga' : r.name + ' has ' + have)}. Pick a raga with all seven:</div>
-      <div class="pl-ragas">${fullRagas().map(x => `<button data-praga="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div>`;
-    list.querySelectorAll('[data-praga]').forEach(b => {
-      b.onclick = e => { e.stopPropagation(); useRaga(b.dataset.praga); renderPaltas(); };
-    });
-    return;
-  }
-  list.innerHTML = PALTAS.map((p, i) => {
-    const on = paltaPlaying(p);
-    const ln = k => unitsHTML(paltaUnits(p.lines[k], k < 2 ? map.up : map.down));
-    return `<button class="phrase-item palta${on ? ' playing' : ''}" data-pl="${i}">
-      <span class="k">${String(p.n).padStart(2, '0')}</span>
-      <span class="v"><span class="pl-line">${ln(0)}<span class="pl-sep">·</span>${ln(1)}</span><span class="pl-line">${ln(2)}<span class="pl-sep">·</span>${ln(3)}</span></span>
+  const L = ragaLadders(r), map = paltaNotes(r);
+  const row = (it, num, preview) => {
+    const on = paltaPlaying(it);
+    return `<button class="phrase-item palta${on ? ' playing' : ''}" data-pk="${it.key}">
+      <span class="k">${num}</span>
+      <span class="v">${preview}</span>
       <span class="play">${on ? '■' : '▶'}</span></button>`;
-  }).join('');
-  list.querySelectorAll('[data-pl]').forEach(b => {
+  };
+  let html = '';
+  if (L) {
+    html += `<div class="pl-head">In ${esc(r.name)}'s own movement</div><div class="pl-about">Up only by its aaroh, down only by its avaroh.</div>`;
+    html += RAGA_ITEMS.filter(it => it.fits(r)).map((it, i) => (() => {
+      const lines = it.lines(r), up = lines[0], dn = lines.find(x => x.label === 'coming down');
+      return row(it, i + 1, `<span class="pl-name">${esc(it.name)}</span><span class="pl-line">${unitsHTML(up.units)} …</span><span class="pl-line">${unitsHTML(dn.units)} …</span>`);
+    })()).join('');
+    const left = RAGA_ITEMS.filter(it => !it.fits(r)).map(it => it.name);
+    if (left.length) html += `<div class="pl-about">Left out, as they'd break ${esc(r.name)}'s movement: ${esc(left.join(', '))}.</div>`;
+  } else if (!r.isFree && !r.isThaat) {
+    html += `<div class="pl-none">${esc(r.name)} turns back on itself (${esc(r.aaroh)} / ${esc(r.avaroh)}), so paltas in its own movement have to be written by hand, and aren't here yet.</div>`;
+  }
+  if (map) {
+    html += `<div class="pl-head">From your class sheet</div><div class="pl-about">Every swara, the aaroh's forms going up and the avaroh's coming down.</div>`;
+    html += SHEET_ITEMS.map((it, i) => {
+      const p = PALTAS[i], ln = k => unitsHTML(paltaUnits(p.lines[k], k < 2 ? map.up : map.down));
+      return row(it, it.short, `<span class="pl-line">${ln(0)}<span class="pl-sep">·</span>${ln(1)}</span><span class="pl-line">${ln(2)}<span class="pl-sep">·</span>${ln(3)}</span>`);
+    }).join('');
+  }
+  if (!L && !map) {
+    html += `<div class="pl-none">Pick a raga that has paltas:</div>
+      <div class="pl-ragas">${paltaRagas().map(x => `<button data-praga="${esc(x.name)}">${esc(x.name)}</button>`).join('')}</div>`;
+  }
+  list.innerHTML = html;
+  list.querySelectorAll('[data-praga]').forEach(b => {
+    b.onclick = e => { e.stopPropagation(); useRaga(b.dataset.praga); renderPaltas(); };
+  });
+  list.querySelectorAll('[data-pk]').forEach(b => {
     b.onclick = () => {
-      const p = PALTAS[Number(b.dataset.pl)];
-      if (paltaPlaying(p)) { Lib.stop(); return; }
+      const it = [...RAGA_ITEMS, ...SHEET_ITEMS].find(x => x.key === b.dataset.pk);
+      if (paltaPlaying(it)) { Lib.stop(); return; }
       $('phrasePanel').hidden = true;
-      playPalta(p);
+      playPalta(it);
     };
   });
 }
 
 // a setting changed while a palta plays: start it again with the new setting
 function restartPalta() {
-  if (paltaPlaying()) playPalta(paltaNow.entry.palta);
+  if (paltaPlaying()) playPalta(paltaNow.entry.item);
 }
