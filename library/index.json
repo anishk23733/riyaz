@@ -494,5 +494,25 @@
    "shift": 0.0
   },
   "meaning": "http://www.bollymeaning.com/2014/07/main-tenu-samjhawan-ki-lyrics.html"
+ },
+ {
+  "id": "film/agar-tum-saath-ho",
+  "artist": "Alka Yagnik, Arijit Singh",
+  "raga": "",
+  "title": "Agar Tum Saath Ho",
+  "seconds": 341.1,
+  "voice": true,
+  "music": true,
+  "guide": true,
+  "source": "https://www.youtube.com/watch?v=sK7riqg2mr4",
+  "kind": "film",
+  "film": "Tamasha",
+  "sa": 3,
+  "key": "D♯ major",
+  "lrc": {
+   "id": 36873122,
+   "shift": -0.35
+  },
+  "meaning": "https://www.bollymeaning.com/2015/10/agar-tum-sath-ho-lyrics-tamasha.html"
  }
 ]
