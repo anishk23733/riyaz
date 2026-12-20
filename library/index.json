@@ -25,7 +25,9 @@
    "id": 31260474,
    "shift": 0.2
   },
-  "meaning": "https://lyricsraag.com/phir-se-dhurandhar-the-revenge-translation/"
+  "meaning": "https://lyricsraag.com/phir-se-dhurandhar-the-revenge-translation/",
+  "guide": true,
+  "music": true
  },
  {
   "id": "film/aaya-tere-dar-par",
@@ -104,7 +106,9 @@
    "id": 35798019,
    "shift": 2.1
   },
-  "meaning": "https://lyricsraag.com/othaiyadi-pathayila-kanaa-translation/"
+  "meaning": "https://lyricsraag.com/othaiyadi-pathayila-kanaa-translation/",
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/jag-ghoomeya",
@@ -171,7 +175,9 @@
    "id": 1013708,
    "shift": 0.3
   },
-  "meaning": "https://lyricsraag.com/o-rangrez-bhaag-milkha-bhaag-translation/"
+  "meaning": "https://lyricsraag.com/o-rangrez-bhaag-milkha-bhaag-translation/",
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/tu-jaane-na",
@@ -191,7 +197,9 @@
    "id": 38709086,
    "shift": 0.1
   },
-  "meaning": "https://lyricsraag.com/tu-jaane-na-song-meaning-english-translation/"
+  "meaning": "https://lyricsraag.com/tu-jaane-na-song-meaning-english-translation/",
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/pee-loon",
@@ -209,7 +217,9 @@
    "id": 29440561,
    "shift": 0.4
   },
-  "meaning": "https://lyricsraag.com/pee-loon-once-upon-a-time-in-mumbai-translation/"
+  "meaning": "https://lyricsraag.com/pee-loon-once-upon-a-time-in-mumbai-translation/",
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/tum-se-hi",
@@ -229,7 +239,9 @@
    "id": 33680927,
    "shift": 0.3
   },
-  "meaning": "https://lyricsraag.com/tum-se-hi-jab-we-met-translation/"
+  "meaning": "https://lyricsraag.com/tum-se-hi-jab-we-met-translation/",
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/bol-na-halke-halke",
