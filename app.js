@@ -1406,6 +1406,13 @@ minimap.addEventListener('pointercancel', () => { mmDragging = false; });
 
 window.addEventListener('resize', () => { if (info) layout(); });
 portraitMQ.addEventListener('change', () => { releaseAll(); if (info) requestAnimationFrame(layout); });
+// iOS turns the phone before the page has its new size, so the events above can lay the pads out for
+// the old one: lay them out again whenever the stage's real size changes (this settles in a pass or two)
+let stageSize = '';
+new ResizeObserver(() => {
+  const sz = stage.clientWidth + 'x' + stage.clientHeight;
+  if (sz !== stageSize) { stageSize = sz; if (info) layout(); }
+}).observe(stage);
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
 window.addEventListener('pagehide', () => releaseAll());
