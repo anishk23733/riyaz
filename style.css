@@ -650,7 +650,8 @@ button:focus:not(:focus-visible) { outline: none; }
 .pv-group { flex: none; font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 0 2px 0 6px; white-space: nowrap; }
 .pv-score { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; border-top: 1px solid var(--line-2); padding-top: 6px; }
 .pv-name { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 0 4px 4px; }
-.pv-line { display: flex; align-items: baseline; gap: 10px; padding: 3px 6px; border-radius: 8px; }
+.pv-line { display: flex; align-items: baseline; gap: 10px; padding: 3px 6px; border-radius: 8px; cursor: pointer; }
+.pv-line:active { background: #26262b; }
 .pv-line.cur { background: var(--sa-bg); }
 .pv-line.cur.ask { background: transparent; box-shadow: inset 0 0 0 1px var(--accent); }
 .pv-line.ask .tok.cur { background: transparent; color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); }

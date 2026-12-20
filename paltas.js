@@ -252,18 +252,21 @@ function markScore(si, ti) {
   if (top < sc.scrollTop || bottom > sc.scrollTop + sc.clientHeight) sc.scrollTop = top - 8;
 }
 
-function playPalta(item) {
+// line: start at that line of the palta (tapped in the score), then round and round from the top
+function playPalta(item, line = 0) {
   const r = currentRaga();
   const echo = !!S.paltaEcho;
   const { entry, segs } = buildPalta(item, r, echo);
   const byTi = new Map(entry.parsed.events.map(e => [e.ti, e]));
+  const startSeg = segs.find(s => s.line === line && !s.ask), startEv = startSeg && byTi.get(startSeg.from);
   if (paltaNow) showHeld(paltaNow.held, null);
   paltaNow = { entry, segs, seg: -1, held: { heldEl: null } };
   const pn = paltaNow;
   Lib.play(entry, {
     lay: S.paltaLay || 1,
     tabla: S.paltaTabla !== false,
-    loop: !!S.paltaLoop,
+    loop: true,
+    fromBeat: startEv ? startEv.b : 0,
     gapless: true,
     noLead: true,
     onToken: ti => {
@@ -332,8 +335,7 @@ function renderPaltaOpts() {
       <button data-pbpm="-5" aria-label="Slower">−</button><span class="value"><b>${S.bpm}</b> BPM</span><button data-pbpm="5" aria-label="Faster">+</button>
     </div>
     <button class="pl-pill" data-ptog="paltaTabla" aria-pressed="${S.paltaTabla !== false}">Tabla</button>
-    <button class="pl-pill" data-ptog="paltaEcho" aria-pressed="${!!S.paltaEcho}" title="After each line, the same time for you to sing it back">Sing back</button>
-    <button class="pl-pill" data-ptog="paltaLoop" aria-pressed="${!!S.paltaLoop}">Loop</button>`;
+    <button class="pl-pill" data-ptog="paltaEcho" aria-pressed="${!!S.paltaEcho}" title="After each line, the same time for you to sing it back">Sing back</button>`;
   opts.querySelectorAll('[data-play]').forEach(b => {
     b.onclick = () => { S.paltaLay = Number(b.dataset.play); save(); renderPaltaOpts(); restartPalta(); };
   });
@@ -391,6 +393,7 @@ function renderPaltaView() {
   sc.innerHTML = `<div class="pv-name">${esc(sel.name)}</div>` + sel.lines(r).map((l, k) =>
     `<div class="pv-line" data-line="${k}"><span class="pv-lab">${esc(sel.key[0] === 'g' ? (l.label === 'going up' ? '↑' : '↓') : k + 1)}</span><span class="pv-notes">${unitsHTML(l.units, 0)}</span></div>`).join('')
     + `<div class="pl-about">${about}</div>`;
+  sc.querySelectorAll('.pv-line').forEach(l => { l.onclick = () => playPalta(sel, Number(l.dataset.line)); });
   sc.scrollTop = 0;
   renderPaltaPlaying();
 }

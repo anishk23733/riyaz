@@ -98,21 +98,24 @@ const Lib = {
     this.pass = null;
     this.playing = true;
     const now = c.currentTime, beat = this.beatSec();
+    // fromBeat (paltas, a line tapped): the first pass starts partway in, in its place in the taal
+    const fromBeat = this.opts && this.opts.fromBeat || 0, skipM = fromBeat / this.lay();
     let t0;
     if (this.useTabla() && !Tabla.playing) {
       // Start the tabla a vibhag ahead of the phrase, so you hear where you are in the taal.
       const tl = Tabla.taal(), M = tl.matras;
       // noLead (paltas): no vibhag first, the tabla and the phrase start together
       const lead = this.opts && this.opts.noLead ? 0 : tl.vibhags[0] || 4, s = this.offsetM();
-      const from = Math.floor(s - lead);
+      const from = Math.floor(s + skipM - lead);
       const at = now + 0.15;
       Tabla.start(((from % M) + M) % M, at);
       this.startedTabla = true;
       t0 = at + (s - from) * beat;
     } else if (this.useTabla()) {
-      t0 = this.nextStart(now + 0.2);
-    } else t0 = now + 0.15;
+      t0 = this.nextStart(now + 0.2 - skipM * beat);
+    } else t0 = now + 0.15 - skipM * beat;
     this.newPass(t0);
+    if (fromBeat) this.pass.i = Math.max(0, this.parsed.events.findIndex(e => e.b >= fromBeat));
     clearInterval(this.timer);
     this.timer = setInterval(() => this.tick(), 25);
     this.tick();
