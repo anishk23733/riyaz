@@ -1183,6 +1183,8 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec-raga .rec-row { margin: 0 0 6px 14px; }
 .rec-row { flex: none; display: flex; align-items: center; gap: 8px; }
 .rec-row .rec-item { flex: 1; min-width: 0; }
+.rec-star { flex: none; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 17px; background: none; font-size: 20px; line-height: 1; color: var(--muted); }
+.rec-star.on { color: var(--accent); }
 .rec-src { flex: none; display: inline-flex; align-items: center; text-decoration: none; color: var(--muted); font-size: 12px; white-space: nowrap; }
 #recSource:empty { display: none; }
 .rk { flex-direction: column; }

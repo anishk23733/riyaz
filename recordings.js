@@ -94,21 +94,25 @@ const Rec = {
       return;
     }
     const tab = S.recTab === 'film' ? 'film' : 'hindustani';
-    const row = (x, i, name, about) => `<div class="rec-row" data-q="${esc([x.title, x.artist, x.film, x.raga, x.raag, x.near].filter(Boolean).join(' ').toLowerCase())}"><button class="rec-item" data-i="${i}"><b>${esc(name)}</b><span>${esc(about)}</span><strong data-top="${i}"></strong><em>${this.time(x.seconds)}</em></button>${this.link(x.source)}</div>`;
+    const mem = this.memory(), starred = x => !!(mem[x.id] && mem[x.id].star);
+    const byStar = (a, b) => starred(b[0]) - starred(a[0]); // starred first, otherwise as they were
+    const star = (x, i) => `<button class="rec-star${starred(x) ? ' on' : ''}" data-star="${i}" aria-pressed="${starred(x)}" aria-label="${starred(x) ? 'Unstar' : 'Star'} ${esc(x.title)}">${starred(x) ? '★' : '☆'}</button>`;
+    const row = (x, i, name, about) => `<div class="rec-row" data-q="${esc([x.title, x.artist, x.film, x.raga, x.raag, x.near].filter(Boolean).join(' ').toLowerCase())}">${star(x, i)}<button class="rec-item" data-i="${i}"><b>${esc(name)}</b><span>${esc(about)}</span><strong data-top="${i}"></strong><em>${this.time(x.seconds)}</em></button>${this.link(x.source)}</div>`;
     const all = this.items.map((x, i) => [x, i]);
     const tabs = `<div class="seg small-seg rec-tabs" role="group" aria-label="Kind of music">
       <button data-tab="hindustani"${tab === 'hindustani' ? ' class="sel"' : ''}>Hindustani</button><button data-tab="film"${tab === 'film' ? ' class="sel"' : ''}>Film songs</button></div>
       <input id="recSearch" class="rec-search" type="search" placeholder="Search" aria-label="Search recordings" autocomplete="off" value="${esc(this.query)}">`;
     let body;
     if (tab === 'film') {
-      body = all.filter(([x]) => x.kind === 'film').sort((a, b) => a[0].title.localeCompare(b[0].title))
+      body = all.filter(([x]) => x.kind === 'film').sort((a, b) => byStar(a, b) || a[0].title.localeCompare(b[0].title))
         .map(([x, i]) => row(x, i, x.title, [x.near, x.artist, x.film].filter(Boolean).join(' · '))).join('');
     } else {
       // a tree: each raga, and the performances of it
       const own = all.filter(([x]) => x.kind !== 'film');
-      const ragas = [...new Set(own.map(([x]) => x.raga))].sort();
+      const anyStar = r => own.some(([x]) => x.raga === r && starred(x));
+      const ragas = [...new Set(own.map(([x]) => x.raga))].sort((a, b) => anyStar(b) - anyStar(a) || a.localeCompare(b));
       body = ragas.map(r => {
-        const of = own.filter(([x]) => x.raga === r);
+        const of = own.filter(([x]) => x.raga === r).sort(byStar);
         return `<details class="rec-raga" open><summary>${esc(r)} <em>${of.length}</em></summary>${of.map(([x, i]) => row(x, i, x.artist, x.title)).join('')}</details>`;
       }).join('');
     }
@@ -117,6 +121,15 @@ const Rec = {
     this.filter();
     el.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { S.recTab = b.dataset.tab; save(); this.showList(); }; });
     el.querySelectorAll('[data-i]').forEach(b => { b.onclick = () => this.load(this.items[Number(b.dataset.i)]); });
+    // ☆ stars a recording (kept on the phone) and brings it to the top of its list; ★ unstars it
+    el.querySelectorAll('[data-star]').forEach(b => {
+      b.onclick = () => {
+        const x = this.items[Number(b.dataset.star)], top = el.scrollTop;
+        this.remember({ star: !starred(x) }, x.id);
+        this.showList();
+        el.scrollTop = top;
+      };
+    });
     this.listTops(el);
   },
   // Each song's highest note, at the pitch you last set it to. Worked out from its notes the first
