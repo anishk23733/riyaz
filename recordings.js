@@ -464,7 +464,7 @@ const Rec = {
     this.keys = new Map();
     this.lit = null;
     // the singer's middle Sa, and how far below and above it they mostly go
-    const sa = RF.saOctave(this.an, RF.mod12(this.sa - 9));
+    const sa = this.saN = RF.saOctave(this.an, RF.mod12(this.sa - 9));
     const ns = this.an.notes.map(x => x.n - sa).sort((a, b) => a - b);
     const at = q => (ns.length ? ns[Math.floor(q * (ns.length - 1))] : 0);
     // up to the highest note sung (at least the upper Sa), so the last pad is not one nobody sings
@@ -493,6 +493,7 @@ const Rec = {
       b.innerHTML = `<span>${swara}</span><small>${this.western(n)}</small>`;
       b.setAttribute('aria-label', `${swara} ${this.western(n)}`);
       this.press(b, 69 + n + this.shift, n);
+      addKeyCap(b, i); // Settings > Computer keys: the key that plays it
       rows[cuts.filter(c => c <= j).length - 1].appendChild(b);
       this.keys.set(n, b);
     }
@@ -507,14 +508,18 @@ const Rec = {
       voice = null;
       b.classList.remove('down');
     };
-    b.addEventListener('pointerdown', e => {
-      e.preventDefault();
+    const down = () => {
       unlock();
       up();
-      b.setPointerCapture(e.pointerId);
       voice = harmoniumVoice(midi);
       b.classList.add('down');
       if (typeof Writer !== 'undefined') Writer.down(n); // writing notes: caught as you play
+    };
+    b._down = down; b._up = up; // the computer keyboard plays them too (app.js)
+    b.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      b.setPointerCapture(e.pointerId);
+      down();
     });
     b.addEventListener('pointerup', up);
     b.addEventListener('pointercancel', up);
@@ -779,8 +784,10 @@ Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.f
 })();
 
 document.addEventListener('keydown', e => {
-  if ($('recView').hidden || !Rec.item || e.metaKey || e.ctrlKey) return;
+  if ($('recView').hidden || !Rec.item || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
+  // with Computer keys on, A and L play pads: [ ] and \ do Start, End and Loop as well
   const act = { ' ': () => Rec.toggle(), a: () => Rec.setA(), b: () => Rec.setB(), r: () => Rec.fromA(), l: () => $('recLoop').click(),
+    '[': () => Rec.setA(), ']': () => Rec.setB(), '\\': () => $('recLoop').click(),
     ArrowLeft: () => Rec.seek(Rec.now - 2), ArrowRight: () => Rec.seek(Rec.now + 2) }[e.key];
   if (act) { e.preventDefault(); act(); }
 });

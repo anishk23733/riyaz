@@ -62,7 +62,7 @@ function ragaInfo(r) {
 // =====================================================================
 // Settings (remembered)
 // =====================================================================
-const DEFAULTS = { taal: 'Teentaal', tablaVol: 0.8, bayanVol: 0.7, saPc: 1, saOct: 3, cents: 0, raga: 'Yaman', slide: 'glide', second: 'pull', first: null, extra: null, bpm: 80, balance: 60, reeds: 'normal', room: 'room', mix: 'mix', labels: 'zigzag' };
+const DEFAULTS = { taal: 'Teentaal', tablaVol: 0.8, bayanVol: 0.7, saPc: 1, saOct: 3, cents: 0, raga: 'Yaman', slide: 'glide', second: 'pull', first: null, extra: null, bpm: 80, balance: 60, reeds: 'normal', room: 'room', mix: 'mix', labels: 'zigzag', keys: false };
 const S = Object.assign({}, DEFAULTS, (() => { try { return JSON.parse(localStorage.getItem('riyaz') || '{}'); } catch { return {}; } })());
 if (!ALL_RAGAS.has(S.raga)) S.raga = DEFAULTS.raga;
 if (S.first === 'auto') S.first = null;
@@ -836,6 +836,26 @@ const portraitMQ = matchMedia('(orientation: portrait)');
 const SWARA_GROUPS = [[0], [1, 2], [3, 4], [5, 6], [7], [8, 9], [10, 11]];
 const heldCount = new Map(); // element -> number of fingers on it
 
+// Computer keys (see Computer keyboard below)
+const IS_COMPUTER = matchMedia('(hover: hover) and (pointer: fine)').matches;
+const IS_MAC = /Mac/.test(navigator.platform || navigator.userAgent);
+const KEY_CODES = ['KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyF', 'KeyT', 'KeyG', 'KeyY', 'KeyH', 'KeyU', 'KeyJ',
+  'KeyK', 'KeyO', 'KeyL', 'KeyP', 'Semicolon', 'Quote'];
+const KEY_CAPS = ['A', 'W', 'S', 'E', 'D', 'F', 'T', 'G', 'Y', 'H', 'U', 'J', 'K', 'O', 'L', 'P', ';', "'"];
+const keysOn = () => IS_COMPUTER && S.keys;
+// The key for a note, in semitones from madhya Sa: plain where it can be, else with Shift or the low modifier.
+function keyCap(semi) {
+  if (semi >= 0 && semi < KEY_CAPS.length) return KEY_CAPS[semi];
+  if (semi >= 12 && semi - 12 < KEY_CAPS.length) return '⇧' + KEY_CAPS[semi - 12];
+  if (semi < 0 && semi + 12 >= 0) return (IS_MAC ? '⌃' : 'Alt ') + KEY_CAPS[semi + 12];
+  return '';
+}
+function addKeyCap(el, semi) {
+  const k = keysOn() ? keyCap(semi) : '';
+  if (k) el.appendChild(Object.assign(document.createElement('kbd'), { className: 'keycap', textContent: k }));
+}
+const keysDown = new Map(); // key code -> how to let it go
+
 function swaraTag(r, off) {
   if (r.isFree) return KIND[off]; // shuddha / komal / tivra (S and P have none)
   if (r.isThaat) return '';
@@ -882,6 +902,8 @@ function buildPads() {
       el.className = 'pad' + (byPitch ? ' at-' + at : up ? '' : ' down') + (p.lo === 0 ? ' sa' : '');
       el.innerHTML = `<span class="sw">${swaraText(LETTERS[p.lo], p.oct)}</span><span class="tag">${swaraTag(r, p.lo)}</span>`;
     }
+    if (p.split) { addKeyCap(p.hiEl, p.oct * 12 + p.hi); addKeyCap(p.loEl, p.oct * 12 + p.lo); }
+    else addKeyCap(el, p.oct * 12 + p.lo);
     track.appendChild(el);
     p.el = el;
   }
@@ -1369,6 +1391,7 @@ window.addEventListener('pointerup', endTouch);
 window.addEventListener('pointercancel', endTouch);
 
 function releaseAll() {
+  releaseKeys();
   for (const L of [...lingering]) finishLingering(L, true);
   for (const t of touches.values()) { clearTimeout(t.settle); if (t.voice) t.voice.stop(true); }
   touches.clear();
@@ -1376,6 +1399,56 @@ function releaseAll() {
   heldCount.clear();
   track.querySelectorAll('.on').forEach(el => el.classList.remove('on'));
 }
+
+// ---------- Computer keyboard (Settings > Computer keys, offered only on a computer) ----------
+// Laid out like a piano's on the home row: A is Sa, the row above holds the notes in between
+// (A W S E D F T G Y H U J K = S r R g G m M P d D n N Ṡ), on past taar Sa to ' (taar ma).
+// Shift plays it an octave higher, Ctrl or Option (Alt) an octave lower. A key whose note isn't on the
+// pads plays nothing, as on a harmonium in a raga. A key is a finger held on its pad, so the second
+// finger setting holds for keys too: hold one key and press another to pull the held note there.
+function keyPadDown(code, semi) {
+  // Recordings: its own pads, by semitone from the singer's Sa
+  if (typeof Rec !== 'undefined' && !$('recView').hidden) {
+    const b = Rec.item && Rec.keys.get(Rec.saN + semi);
+    if (!b) return false;
+    b._down();
+    keysDown.set(code, () => b._up());
+    return true;
+  }
+  // the main pads, if they're on screen
+  if (!info || document.querySelector('.sheet:not([hidden])') || !stage.getClientRects().length) return false;
+  const oct = Math.floor(semi / 12), off = semi - oct * 12;
+  const idx = pads.findIndex(p => p.oct === oct && p.offs.includes(off));
+  if (idx < 0) return false;
+  unlock();
+  if (phrasePlayer) stopPhrase();
+  const id = 'key:' + code;
+  const tch = { id, t0: performance.now(), voice: null, idx, off, row: 0, dir: 0, choice: null, choiceIdx: -1, heldEl: null,
+    locked: true, lockP: idx + 0.5 };
+  touches.set(id, tch);
+  keysDown.set(code, () => endTouch({ pointerId: id }));
+  const host = S.second === 'pull' ? pullHost(tch, idx, off) : null;
+  if (host) { startPull(tch, host, idx, off); return true; }
+  handOver();
+  tch.voice = harmoniumVoice(offMidi(idx, off));
+  showHeld(tch, elFor(idx, off));
+  return true;
+}
+function releaseKeys() { for (const up of [...keysDown.values()]) up(); keysDown.clear(); }
+document.addEventListener('keydown', e => {
+  if (!keysOn() || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  const base = KEY_CODES.indexOf(e.code);
+  if (base < 0) return;
+  e.preventDefault(); // the key is the pad's now (also keeps Recordings' own letter shortcuts off it)
+  if (e.repeat || keysDown.has(e.code)) return;
+  keyPadDown(e.code, base + (e.shiftKey ? 12 : 0) - (e.ctrlKey || e.altKey ? 12 : 0));
+});
+document.addEventListener('keyup', e => {
+  const up = keysDown.get(e.code);
+  if (up) { keysDown.delete(e.code); up(); }
+});
+window.addEventListener('blur', releaseKeys);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseKeys(); });
 
 // Mouse wheel or a trackpad's two-finger swipe scrolls the strip too (desktop).
 let wheelSnap = 0;
@@ -1994,6 +2067,10 @@ document.querySelectorAll('[data-second]').forEach(b => { b.onclick = () => { S.
 document.querySelectorAll('[data-labels]').forEach(b => { b.onclick = () => { S.labels = b.dataset.labels; save(); renderSettings(); buildPads(); }; });
 document.querySelectorAll('[data-reeds]').forEach(b => { b.onclick = () => { S.reeds = b.dataset.reeds; save(); renderSettings(); previewHarmonium(); }; });
 document.querySelectorAll('[data-room]').forEach(b => { b.onclick = () => { S.room = b.dataset.room; save(); renderSettings(); applyRoom(); }; });
+document.querySelectorAll('[data-keys]').forEach(b => {
+  b.onclick = () => { S.keys = b.dataset.keys === 'on'; save(); renderSettings(); buildPads(); if (typeof Rec !== 'undefined' && Rec.item) Rec.buildKeys(); };
+});
+$('keysSetting').hidden = !IS_COMPUTER;
 document.querySelectorAll('[data-mix]').forEach(b => { b.onclick = () => { S.mix = b.dataset.mix; save(); renderSettings(); if (!micOn()) setAudioSession('playback'); }; });
 // A short Sa when the reeds change, so the difference can be heard straight away.
 function previewHarmonium() {
@@ -2092,6 +2169,7 @@ function renderSettings() {
   document.querySelectorAll('[data-labels]').forEach(b => b.classList.toggle('sel', b.dataset.labels === S.labels));
   document.querySelectorAll('[data-room]').forEach(b => b.classList.toggle('sel', b.dataset.room === S.room));
   document.querySelectorAll('[data-mix]').forEach(b => b.classList.toggle('sel', b.dataset.mix === S.mix));
+  document.querySelectorAll('[data-keys]').forEach(b => b.classList.toggle('sel', b.dataset.keys === (S.keys ? 'on' : 'off')));
   renderStringChips();
   $('bpmVal').textContent = S.bpm;
   $('balance').value = S.balance;
