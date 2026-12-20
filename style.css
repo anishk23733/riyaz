@@ -1120,6 +1120,11 @@ button:focus:not(:focus-visible) { outline: none; }
   .rec:not(.song) .rec-title b, .rec:not(.song) .rec-title span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .rec:not(.song) .rec-tools { flex-direction: column; align-items: flex-end; gap: 6px; overflow: visible; }
   .rec:not(.song) .rt-row { display: flex; align-items: center; gap: 8px; }
+  /* on a small phone the rows don't fit beside the title either: they scroll sideways rather than cover it */
+  .rec:not(.song) .rec-tools { flex: 0 1 auto; min-width: 0; }
+  .rec:not(.song) .rt-row { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .rec:not(.song) .rt-row::-webkit-scrollbar { display: none; }
+  .rec:not(.song) .rt-row > * { flex: none; }
 }
 /* very short (Safari's bars showing): lower pads, so the graph keeps some height */
 @media (orientation: landscape) and (max-height: 360px) {
@@ -1423,16 +1428,19 @@ body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + e
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(260px, 40%);
   grid-template-rows: auto minmax(0, 1fr) auto;
-  grid-template-areas: "over writer" "stage writer" "keys writer";
+  grid-template-areas: "over writer" "stage writer" "keys keys";
   gap: 6px 10px;
 }
+/* on its side the pads go across the whole width, two rows of them, low row at the bottom */
+.rec.writer:not(.song) .rec-keys.rows { flex-direction: column-reverse; height: auto; gap: 4px; }
+.rec.writer:not(.song) .rk-row { height: clamp(32px, 9vh, 44px); }
+.rec.writer:not(.song) .rk { justify-content: center; padding: 0; flex: 1 1 0; font-size: 15px; }
+.rec.writer:not(.song) .rk.out { font-size: 11px; }
 .rec.writer:not(.song) .rec-over { grid-area: over; }
 .rec.writer:not(.song) .rec-stage { grid-area: stage; }
 .rec.writer:not(.song) .rec-keys { grid-area: keys; }
 .rec.writer:not(.song) .rec-writer { grid-area: writer; }
 #recWriteBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
-.wr-speed { margin-left: auto; }
-.wr-speed button { padding: 0 8px; }
 .wr-top { display: flex; align-items: baseline; gap: 8px; }
 .wr-line { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wr-where { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }

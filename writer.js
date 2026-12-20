@@ -108,6 +108,8 @@ const Writer = {
     this.msg = `Saved: ${this.text(this.take)}`;
     this.take = [];
     this.render();
+    const rows = $('wrSaved').children;
+    if (rows.length) rows[rows.length - 1].scrollIntoView({ block: 'nearest' }); // on a small phone it's below the fold
   },
   remove(k) {
     const list = this.saved().filter((_, i) => i !== k);

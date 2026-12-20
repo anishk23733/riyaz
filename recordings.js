@@ -456,12 +456,13 @@ const Rec = {
     const at = q => (ns.length ? ns[Math.floor(q * (ns.length - 1))] : 0);
     // up to the highest note sung (at least the upper Sa), so the last pad is not one nobody sings
     const lo = clamp(at(0.01), -12, -5), hi = clamp(this.top ? this.top.n - sa : at(0.99), 12, 31);
-    const upright = SongView.on;
+    // writing notes by ear: any of the twelve, a little past the singer's range, in rows (on its side,
+    // two rows across the whole width, not one row of slivers)
+    const writing = typeof Writer !== 'undefined' && Writer.on, upright = SongView.on || writing, every = writing;
     const all = [];
-    const writing = typeof Writer !== 'undefined' && Writer.on, every = upright && writing; // writing by ear: any of the twelve
     for (let i = lo - (writing ? 2 : 0); i <= hi + (writing ? 2 : 0); i++) if (!upright || every || !RF.mod12(i) || this.scale.has(RF.mod12(i))) all.push(i); // Sa always
     // upright there's height to spare: rows of roomy pads, low at the bottom, each row from a Sa or Pa where it can
-    const count = upright ? (all.length > 20 ? 3 : 2) : 1, cuts = [0];
+    const count = upright ? (all.length > 20 && SongView.on ? 3 : 2) : 1, cuts = [0];
     for (let r = 1; r < count; r++) {
       const even = all.length * r / count;
       const at = all.map((x, j) => j).filter(j => [0, 7].includes(RF.mod12(all[j])) && Math.abs(j - even) <= 1.5)
