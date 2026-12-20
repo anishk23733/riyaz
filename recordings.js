@@ -35,6 +35,7 @@ const Rec = {
   scale: null, share: [], top: null, // the notes in use (from Sa), and the highest one held
   keys: new Map(), lit: null, // the pads / keys under the timeline, by semitones from A4
   tune: [], hv: null, hseg: null, // the sung notes as harmonium keys, its voice and the note it's on
+  mine: null, // your voice sung over it (singover.js), cents above A4 every `hop` seconds, like `cents`
 
   // What's remembered for each recording: pitch shift, speed, position and highest note.
   memory() {
@@ -68,6 +69,7 @@ const Rec = {
 
   leave() {
     if (!this.item) return;
+    if (SingOver.on) SingOver.stop();
     this.audio.pause();
     this.harmOff();
     Awake.set(false);
@@ -221,6 +223,8 @@ const Rec = {
     $('recSub').textContent = this.about();
     $('recTrack').querySelector('[data-track="voice"]').hidden = !item.voice;
     $('recTrack').querySelector('[data-track="music"]').hidden = !item.music;
+    $('recTrack').querySelector('[data-track="guide"]').hidden = !item.guide;
+    SingOver.reset();
     this.harmOff();
     this.tune = this.keysFor();
     SongView.open(item);
@@ -315,7 +319,8 @@ const Rec = {
     $('recSpeedSel').value = String(v);
     this.audio.set(v, this.shift);
   },
-  // The full recording, the separated voice alone, everything but the voice, or the voice's notes on the harmonium. For the
+  // The full recording, the separated voice alone, everything but the voice, that with the voice quieter (the
+  // guide, to sing over), or the voice's notes on the harmonium. For the
   // harmonium the recording plays on unheard, so it keeps the time.
   setTrack(name) {
     if (name === this.track) return;
@@ -326,7 +331,7 @@ const Rec = {
     if (this.file !== file) this.source(this.now, !this.audio.paused);
     this.ui();
   },
-  get file() { return this.track === 'voice' || this.track === 'music' ? this.track : 'audio'; },
+  get file() { return ['voice', 'music', 'guide'].includes(this.track) ? this.track : 'audio'; },
   source(at, playing) {
     this.audio.muted = this.track === 'harm';
     this.audio.load(`library/${this.item.id}/${this.file}.${this.item.ext || 'm4a'}`, this.length, at, playing);
@@ -540,6 +545,7 @@ const Rec = {
     const info = `${this.time(this.now)} / ${this.time(this.length)}` + (this.loops ? ` · loop ${this.loops + 1}` : '');
     if ($('recInfo').textContent !== info) $('recInfo').textContent = info;
     this.harmFrame();
+    SingOver.sample();
     SongView.frame();
     this.draw();
     this.light();
@@ -672,6 +678,7 @@ const Rec = {
       prev = c;
     }
     g.stroke();
+    SingOver.draw(g, i0, i1, xOf, yOf, base); // your voice, singing over it
     // held notes, named where each starts
     g.textAlign = 'left'; g.textBaseline = 'bottom'; g.fillStyle = '#eceae4';
     let lastX = -1e9, lastY = 0;

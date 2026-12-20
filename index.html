@@ -399,13 +399,14 @@
       <div class="rec-title"><b id="recName">Recordings</b><span id="recSub"></span></div>
       <div id="recTools" class="rec-tools" hidden>
         <div class="rt-row">
+        <button id="recSingBtn" class="sn-btn" aria-pressed="false" title="Sing over the song: your voice drawn over the singer's">Sing</button>
         <button id="recDrillBtn" class="sn-btn" aria-pressed="false" title="Learn it phrase by phrase: listen, then sing it back">Practice</button>
         <button id="recLyBtn" class="sn-btn" aria-pressed="false" title="The lyrics beside the graph" hidden>Lyrics</button>
         <button id="recTop" class="sn-btn" title="Go to the highest note"></button>
         <span class="rec-sa"><button id="recSaDown" class="sn-btn" aria-label="Play a semitone lower">‹</button><span>Sa <b id="recSa"></b> <em id="recShift"></em></span><button id="recSaUp" class="sn-btn" aria-label="Play a semitone higher">›</button></span>
         </div>
         <div class="rt-row">
-        <div id="recTrack" class="seg small-seg sn-axis"><button data-track="audio">Full</button><button data-track="voice">Voice</button><button data-track="music" title="The song without the voice, to sing over">Instrumental</button><button data-track="harm" title="The sung notes played on the harmonium">Harmonium</button></div>
+        <div id="recTrack" class="seg small-seg sn-axis"><button data-track="audio">Full</button><button data-track="voice">Voice</button><button data-track="music" title="The song without the voice, to sing over">Instrumental</button><button data-track="guide" title="The music with the voice quieter: to sing over while following it">Guide</button><button data-track="harm" title="The sung notes played on the harmonium">Harmonium</button></div>
         <div id="recSpeed" class="seg small-seg sn-axis"><button data-speed="0.333">⅓×</button><button data-speed="0.5">½×</button><button data-speed="0.75">¾×</button><button data-speed="1">1×</button></div>
         <label class="rec-speed-pick" aria-label="Speed"><select id="recSpeedSel"><option value="0.333">⅓×</option><option value="0.5">½×</option><option value="0.75">¾×</option><option value="1">1×</option></select></label>
         </div>
@@ -452,6 +453,16 @@
       </div>
       <audio id="recAudio" preload="metadata" playsinline></audio>
     </div>
+    <!-- Sing over (singover.js): asked when the microphone is the phone's own -->
+    <div id="soPrompt" class="install-card so-card" role="dialog" aria-label="Headphones" hidden>
+      <svg class="silent-ico" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2" stroke="currentColor" stroke-width="1.8" fill="none"/><rect x="3" y="14" width="4.5" height="7" rx="1.5" fill="currentColor"/><rect x="16.5" y="14" width="4.5" height="7" rx="1.5" fill="currentColor"/></svg>
+      <div class="install-text"><b>Put on headphones</b><span>Otherwise the song gets into the mic and is drawn as you.</span></div>
+      <div class="silent-btns">
+        <button id="soOn" class="btn small primary">They're on</button>
+        <button id="soAnyway" class="btn small">Sing anyway</button>
+        <button id="soStop" class="btn small">Stop</button>
+      </div>
+    </div>
   </section>
 
   <script src="ragas.js"></script>
@@ -463,6 +474,7 @@
   <script src="keys.js"></script>
   <script src="deck.js"></script>
   <script src="recordings.js"></script>
+  <script src="singover.js"></script>
   <script src="romanize.js"></script>
   <script src="songview.js"></script>
   <script src="drill.js"></script>

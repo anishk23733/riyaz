@@ -1203,6 +1203,7 @@ button:focus:not(:focus-visible) { outline: none; }
   .rec { padding-top: calc(env(safe-area-inset-top) + 8px); } /* the bottom keeps the usual, smaller margin */
   .rec-list { overflow-x: hidden; }
   .rec-list .rec-bar { flex-wrap: wrap; }
+  #recTrack button { padding: 0 7px; } /* five tracks and the speed on one row */
   .rec-list .rec-search { flex-basis: 100%; }
   .rec-list .rec-item { flex-wrap: wrap; row-gap: 3px; }
   .rec-list .rec-item b { flex: 1; min-width: 0; white-space: normal; }
@@ -1335,6 +1336,9 @@ button:focus:not(:focus-visible) { outline: none; }
 @media (max-height: 500px) { .rec.lyr:not(.song) .ly-scroll li > button { font-size: 16px; padding: 5px 4px; } }
 #recLyBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 #recDrillBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
+#recSingBtn.sel { background: #12303d; border-color: #6fd3ff; color: #6fd3ff; }
+.so-card { align-items: flex-start; }
+.so-card .silent-ico { color: #6fd3ff; }
 .dr-bar { flex: none; display: flex; align-items: center; gap: 5px; overflow-x: auto; scrollbar-width: none; }
 .dr-bar::-webkit-scrollbar { display: none; }
 .dr-bar .sn-btn { flex: none; height: 34px; border-radius: 17px; padding: 0 12px; white-space: nowrap; }

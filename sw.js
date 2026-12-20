@@ -1,5 +1,5 @@
 // Bump this when you change files so phones pick up the new version.
-const CACHE = 'riyaz-v112';
+const CACHE = 'riyaz-v113';
 
 const ASSETS = [
   './',
@@ -11,7 +11,7 @@ const ASSETS = [
   'sing.js',
   'ragafind.js',
   'keys.js',
-  'recordings.js',
+  'recordings.js', 'singover.js',
   'romanize.js', 'songview.js', 'drill.js',
   'pitchshift.js', 'deck.js',
   'phrases.js',

@@ -30,7 +30,8 @@ uv run tools/library/add.py "<link>" --artist "Artist" --raga "Todi (Miyan ki)" 
 ```
 
 It takes a few minutes: download, separate the voice (demucs), track its pitch (RMVPE), write
-`audio.m4a`, `voice.m4a`, `music.m4a` (the song without the voice), `pitch.json` and the
+`audio.m4a`, `voice.m4a`, `music.m4a` (the song without the voice), `guide.m4a` (the music with
+the voice about 10 dB down, for **Sing**; `tools/library/guide.py` remakes it), `pitch.json` and the
 `index.json` entry, and for film songs look for
 timed lyrics.
 

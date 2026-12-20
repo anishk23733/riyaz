@@ -11,7 +11,7 @@
   uv run tools/library/add.py <url or audio file> --film "Movie" --artist "Singer" --title "Song"
 
 Writes library/<artist>/<raga>/ (a film song: library/film/<title>/) with audio.m4a, voice.m4a,
-music.m4a (everything but the voice) and pitch.json, and lists it in library/index.json. --start and --end (m:ss) keep only part of it.
+music.m4a (everything but the voice), guide.m4a (the music with the voice quieter) and pitch.json, and lists it in library/index.json. --start and --end (m:ss) keep only part of it.
 A film song has no raga, so its Sa is read from the backing and the voice (--sa overrides). The voice is separated from the accompaniment (demucs) before its pitch is
 tracked (RMVPE), so tabla and harmonium don't get written down as notes. It is still an
 estimate: the player lets you listen against it. The RMVPE model (362 MB) is fetched on first
@@ -19,6 +19,9 @@ use into ~/.cache/riyaz.
 """
 import argparse, hashlib, json, re, subprocess, sys, tempfile, unicodedata, urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from guide import make_guide  # noqa: E402
 
 import numpy as np
 
@@ -245,6 +248,7 @@ def main():
         if not args.no_separate:
             compress(voice, out / 'voice.m4a')
             compress(voice.with_name('no_vocals.wav'), out / 'music.m4a')  # to sing over
+            make_guide(out)  # the music with the voice quieter: to sing over, following it
         write_pitch(out, cents, maybe, level)
 
     index = LIB / 'index.json'
@@ -252,7 +256,7 @@ def main():
     items.append({
         'id': str(out.relative_to(LIB)), 'artist': args.artist, 'raga': args.raga,
         'title': args.title or (info or {}).get('title') or Path(args.source).stem,
-        'seconds': round(seconds, 1), 'voice': not args.no_separate, 'music': not args.no_separate,
+        'seconds': round(seconds, 1), 'voice': not args.no_separate, 'music': not args.no_separate, 'guide': not args.no_separate,
         'source': (info or {}).get('webpage_url', ''),
     })
     if args.film:

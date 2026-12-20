@@ -45,7 +45,8 @@
    "id": 31376810,
    "shift": -1.3
   },
-  "music": true
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/gehra-hua",
@@ -64,7 +65,8 @@
    "shift": -1.5
   },
   "meaning": "https://lyricsraag.com/gehra-hua-translation-dhurandhar-arijit-singh/",
-  "music": true
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/deewaana-deewaana",
@@ -82,7 +84,8 @@
    "id": 36291658,
    "shift": 0.0
   },
-  "music": true
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/othaiyadi-pathayila",
@@ -127,7 +130,8 @@
     ]
    ]
   },
-  "music": true
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/maskara",
@@ -146,7 +150,8 @@
    "shift": -151.3
   },
   "meaning": "https://lyricsraag.com/maskara-main-vaapas-aaunga-translation/",
-  "music": true
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/o-rangrez",
@@ -242,7 +247,8 @@
    "id": 35288052,
    "shift": 0.2
   },
-  "music": true
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/kabira-encore",
@@ -261,7 +267,8 @@
    "shift": 0.0
   },
   "meaning": "https://lyricsraag.com/kabira-encore-yeh-jawaani-hai-deewani-translation/",
-  "music": true
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/dagabaaz-re",
@@ -282,7 +289,8 @@
   "near": "Bilawal thaat",
   "thaat": "Bilawal",
   "meaning": "https://lyricsraag.com/dagabaaz-re-lyrics-translation-dabangg-2-rahat-fateh-ali-khan-shreya-ghoshal/",
-  "music": true
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/aayat",
@@ -303,7 +311,8 @@
   "raag": "Yaman",
   "near": "Yaman (music reviews)",
   "meaning": "https://lyricsraag.com/aayat-bajirao-mastani-translation/",
-  "music": true
+  "music": true,
+  "guide": true
  },
  {
   "id": "film/laal-ishq",
@@ -324,6 +333,7 @@
   "raag": "Bihag",
   "near": "Bihag (Talat Aziz)",
   "meaning": "https://lyricsraag.com/laal-ishq-lyrics-translation-goliyon-ki-raasleela-ram-leela/",
-  "music": true
+  "music": true,
+  "guide": true
  }
 ]

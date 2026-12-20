@@ -5,7 +5,7 @@
 #   "librosa==0.10.2.post1", "soundfile", "numpy<2", "yt-dlp",
 # ]
 # ///
-"""Add the accompaniment alone ("music") to recordings already in the library that don't have it:
+"""Add the accompaniment alone ("music"), and the guide made from it, to recordings already in the library that don't have it:
 
   uv run tools/library/music.py [library/<folder> …]      (all of them if none)
 
@@ -17,8 +17,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from add import LIB, compress, run, separate  # noqa: E402
+from guide import make_guide, mark  # noqa: E402
 
 dirs = [Path(a).resolve() for a in sys.argv[1:]] or sorted(p.parent for p in LIB.glob('**/voice.*'))
+done = []
 for d in dirs:
     audio = next(iter(sorted(d.glob('audio.*'))))
     out = d / f'music{audio.suffix}'
@@ -34,3 +36,6 @@ for d in dirs:
             run('ffmpeg', '-v', 'error', '-y', '-i', music, '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '96k', out)
         else:
             compress(music, out)
+    make_guide(d)
+    done.append(str(d.relative_to(LIB)))
+mark(set(done), 'music', 'guide')

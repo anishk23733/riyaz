@@ -102,7 +102,7 @@ function setAudioSession(type) {
   if (type === 'playback' && S.mix !== 'solo') type = 'ambient';
   try { if (navigator.audioSession) navigator.audioSession.type = type; } catch {}
 }
-const micOn = () => (typeof Sing !== 'undefined' && Sing.listening) || (typeof Mic !== 'undefined' && Mic.on);
+const micOn = () => (typeof Sing !== 'undefined' && Sing.listening) || (typeof Mic !== 'undefined' && Mic.on) || (typeof SingOver !== 'undefined' && SingOver.on);
 
 function audio() {
   if (ctx && ctx.state !== 'closed') return ctx;
