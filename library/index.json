@@ -367,5 +367,25 @@
    "shift": 0
   },
   "meaning": "https://lyricstranslate.com/en/pehli-dafa-first-time.html"
+ },
+ {
+  "id": "film/raabta",
+  "artist": "Arijit Singh",
+  "raga": "",
+  "title": "Raabta",
+  "seconds": 232.3,
+  "voice": true,
+  "music": true,
+  "guide": true,
+  "source": "https://www.youtube.com/watch?v=zlt38OOqwDc",
+  "kind": "film",
+  "film": "Agent Vinod",
+  "sa": 0,
+  "key": "C major",
+  "lrc": {
+   "id": 26568453,
+   "shift": 0
+  },
+  "meaning": "https://lyricsraag.com/raabta-kehte-hain-khuda-ne-translation-agent-vinod/"
  }
 ]
