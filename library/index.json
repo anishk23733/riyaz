@@ -387,5 +387,21 @@
    "shift": 0
   },
   "meaning": "https://lyricsraag.com/raabta-kehte-hain-khuda-ne-translation-agent-vinod/"
+ },
+ {
+  "id": "film/ye-tune-kya-kiya-arijit-singh-version",
+  "artist": "Arijit Singh",
+  "raga": "",
+  "title": "Ye Tune Kya Kiya (Arijit Singh version)",
+  "seconds": 280.0,
+  "voice": true,
+  "music": true,
+  "guide": true,
+  "source": "https://www.youtube.com/watch?v=9ZYjf3TC2LU",
+  "kind": "film",
+  "film": "Once Upon a Time in Mumbai Dobaara!",
+  "sa": 7,
+  "key": "G major",
+  "meaning": "https://www.bollymeaning.com/2013/07/ye-tune-kya-kiya-lyrics-translation.html"
  }
 ]
