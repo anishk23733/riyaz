@@ -1703,6 +1703,13 @@ $('ragaBtn').onclick = () => {
   openSheet('browser');
 };
 $('search').addEventListener('input', renderTree);
+// Return: the top match, and the keyboard goes so the raga shows
+$('search').addEventListener('keydown', e => {
+  if (e.key !== 'Enter') return;
+  const top = $('tree').querySelector('.tree-raga');
+  if (top) top.click();
+  $('search').blur();
+});
 
 function matches(r, q) {
   if (!q) return true;
@@ -1715,9 +1722,29 @@ function matches(r, q) {
   return r.name.toLowerCase().includes(q.toLowerCase());
 }
 
+// searching: one flat list of the ragas that match (names that start with it first), each with its
+// thaat, so the matches fit above a phone's keyboard; picking one puts the keyboard away
+function renderMatches(q) {
+  const tree = $('tree'), ql = q.toLowerCase();
+  const rank = r => { const n = r.name.toLowerCase(); return n.startsWith(ql) ? 0 : n.split(/[\s(]+/).some(w => w.startsWith(ql)) ? 1 : 2; };
+  const found = [...ALL_RAGAS.values()].filter(r => r.isFree ? 'free play'.includes(ql) : matches(r, q))
+    .map((r, i) => [r, rank(r), i]).sort((a, b) => a[1] - b[1] || !!a[0].isThaat - !!b[0].isThaat || a[2] - b[2]).map(x => x[0]);
+  tree.innerHTML = found.length ? '' : '<div class="tree-empty">No ragas match.</div>';
+  for (const r of found) {
+    const b = document.createElement('button');
+    b.className = 'tree-raga found' + (r.name === browserSel ? ' sel' : '');
+    const name = r.isFree ? 'Free play' : r.isThaat ? r.thaat + ' thaat' : r.name;
+    const right = r.isFree ? 'all 12 swaras' : r.isThaat ? esc(formatPhrase(THAATS.find(t => t.name === r.thaat).scale)) : esc(thaatLabel(r));
+    b.innerHTML = `<span>${esc(name)}</span><span class="right">${right}</span>`;
+    b.onclick = () => { browserSel = r.name; $('search').blur(); renderTree(); renderDetail(); };
+    tree.appendChild(b);
+  }
+}
+
 function renderTree() {
   const q = $('search').value.trim();
   const tree = $('tree');
+  if (q) { renderMatches(q); return; }
   tree.innerHTML = '';
   let any = false;
   // Free play sits at the very top

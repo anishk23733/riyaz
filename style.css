@@ -331,6 +331,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .tree-raga.sel { background: var(--sa-bg); color: var(--accent); font-weight: 600; }
 .tree-thaat .right, .tree-raga .right { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 400; }
 .tree-empty { padding: 16px 10px; color: var(--muted); }
+.tree-raga.found { padding-left: 10px; }
 
 #detail {
   flex: 1;
@@ -1189,7 +1190,8 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec-controls { overflow-x: auto; scrollbar-width: none; gap: 5px; }
 .rec-controls .sn-btn { flex: none; padding: 0 11px; }
 .rec-controls .rec-play { min-width: 64px; }
-.rec-bar { flex: none; display: flex; align-items: center; gap: 10px; }
+/* the tabs and search stay at the top while the list scrolls under them */
+.rec-bar { flex: none; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 2; background: var(--bg); padding-bottom: 6px; margin-bottom: -6px; }
 .rec-search { flex: 1; min-width: 0; height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font: inherit; font-size: 16px; }
 .rec-row[hidden], .rec-raga[hidden] { display: none; }
 
