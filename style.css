@@ -1050,6 +1050,33 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec-tools::-webkit-scrollbar { display: none; }
 .rec-tools > * { flex: none; }
 .rec-head .rec-title { min-width: 110px; } /* the tools scroll before the title disappears */
+.rt-row { display: contents; } /* two rows only sideways on a phone (below) */
+/* the speeds as one button that opens the phone's own picker, on a phone either way up */
+.rec-speed-pick { display: none; position: relative; }
+.rec-speed-pick select { -webkit-appearance: none; appearance: none; height: 28px; padding: 0 24px 0 12px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font: 600 13px/1 inherit; font-family: inherit; }
+.rec-speed-pick::after { content: '▾'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--muted); pointer-events: none; }
+@media (max-width: 700px), (max-height: 500px) {
+  #recSpeed { display: none; }
+  .rec-speed-pick { display: block; }
+  .rec.song .rec-speed-pick select { height: 32px; border-radius: 16px; }
+}
+/* sideways on a phone the tools don't fit one row: two rows beside the title, right-aligned, and the
+   title (with its film under it) takes the room to their left */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* the time keeps its room; a long raga name on its Set button gives way first */
+  .rec:not(.song) .rec-controls { gap: 4px; }
+  .rec:not(.song) .rec-controls .sn-btn { padding: 0 10px; }
+  .rec:not(.song) #recRaga { flex: 0 1 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rec:not(.song) .rec-head { align-items: center; }
+  .rec:not(.song) .rec-title { flex-direction: column; gap: 1px; }
+  .rec:not(.song) .rec-title b, .rec:not(.song) .rec-title span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .rec:not(.song) .rec-tools { flex-direction: column; align-items: flex-end; gap: 6px; overflow: visible; }
+  .rec:not(.song) .rt-row { display: flex; align-items: center; gap: 8px; }
+}
+/* very short (Safari's bars showing): lower pads, so the graph keeps some height */
+@media (orientation: landscape) and (max-height: 360px) {
+  .rec:not(.song) .rec-keys { height: 58px; }
+}
 .rec-sa { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
 .rec-sa b { color: var(--accent); }
 .rec-sa .sn-btn { width: 30px; padding: 0; }
@@ -1070,7 +1097,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec-controls .sn-btn:disabled { opacity: .4; }
 .rec-play { min-width: 72px; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .sn-btn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
-.rec-info { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.rec-info { flex: 1 0 auto; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 /* notes you've marked: surely there (ringed, ✓) or surely not (crossed out) */
 .kb-key, .kb-sw { position: relative; cursor: pointer; }
 .kb-key.mark-in, .kb-sw.mark-in { box-shadow: inset 0 0 0 3px #5ab0ff; }
@@ -1301,3 +1328,12 @@ body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + e
 /* upright song page: the controls wrap onto a second row instead of scrolling out of sight */
 .rec.song .rec-controls { flex-wrap: wrap; justify-content: center; overflow: visible; row-gap: 6px; }
 .rec.song .rec-controls .sn-btn { height: 32px; border-radius: 16px; }
+
+/* sideways on a phone, Practice: a little more room for its column and narrower buttons, so + stays on screen */
+@media (orientation: landscape) and (max-height: 500px) {
+  .rec.drill:not(.song) .rec-player { grid-template-columns: minmax(0, 1fr) minmax(300px, 40%); }
+  .dr-bar { gap: 4px; }
+  .dr-bar .sn-btn { padding: 0 8px; }
+  .dr-bar #drPlay { min-width: 0; }
+  .dr-bar #drPrev, .dr-bar #drNext { width: 34px; padding: 0; }
+}

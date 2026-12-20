@@ -312,6 +312,7 @@ const Rec = {
     this.rate = v;
     this.remember({ speed: v });
     document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('sel', Number(b.dataset.speed) === v));
+    $('recSpeedSel').value = String(v);
     this.audio.set(v, this.shift);
   },
   // The full recording, the separated voice alone, everything but the voice, or the voice's notes on the harmonium. For the
@@ -711,6 +712,7 @@ $('recClearAB').onclick = () => Rec.clearAB();
 $('recSaDown').onclick = () => Rec.setShift(Rec.shift - 1);
 $('recSaUp').onclick = () => Rec.setShift(Rec.shift + 1);
 document.querySelectorAll('[data-speed]').forEach(b => { b.onclick = () => Rec.speed(Number(b.dataset.speed)); });
+$('recSpeedSel').onchange = e => Rec.speed(Number(e.target.value)); // on a phone, the speeds in one button
 document.querySelectorAll('[data-track]').forEach(b => { b.onclick = () => Rec.setTrack(b.dataset.track); });
 
 Rec.audio.addEventListener('error', () => { $('recSub').textContent = "Couldn't play the audio."; });
