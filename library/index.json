@@ -439,5 +439,20 @@
    "shift": 0.1
   },
   "meaning": "https://www.bollymeaning.com/2015/01/seekha-maine-jeena-jeena-lyrics.html"
+ },
+ {
+  "id": "film/pehli-nazar-mein",
+  "artist": "Atif Aslam",
+  "raga": "",
+  "title": "Pehli Nazar Mein",
+  "seconds": 216.3,
+  "voice": true,
+  "music": true,
+  "guide": true,
+  "source": "https://www.youtube.com/watch?v=JBCx0QyP8VQ",
+  "kind": "film",
+  "film": "Race",
+  "sa": 10,
+  "key": "A♯ major"
  }
 ]
