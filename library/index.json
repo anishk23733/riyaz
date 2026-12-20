@@ -403,5 +403,21 @@
   "sa": 7,
   "key": "G major",
   "meaning": "https://www.bollymeaning.com/2013/07/ye-tune-kya-kiya-lyrics-translation.html"
+ },
+ {
+  "id": "film/manwa-laage",
+  "artist": "Shreya Ghoshal, Arijit Singh",
+  "raga": "",
+  "title": "Manwa Laage",
+  "seconds": 268.2,
+  "voice": true,
+  "music": true,
+  "guide": true,
+  "source": "https://www.youtube.com/watch?v=d8IT-16kA8M",
+  "kind": "film",
+  "film": "Happy New Year",
+  "sa": 1,
+  "key": "C♯ major",
+  "meaning": "http://www.bollymeaning.com/2014/09/manva-lage-lyrics-translation-happy.html"
  }
 ]
