@@ -845,8 +845,6 @@ const KEY_ROWS = {
   '-1': ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash'],
 };
 const KEY_LABEL = c => ({ Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/' })[c] || c.slice(3);
-const keysOn = () => IS_COMPUTER && S.keys;
-let keyMode = false; // ` turns playing from the keyboard on and off
 // A row's keys walk the pads' notes from that octave's Sa (cols: the notes of one octave, semitones from Sa,
 // the lower form of a split pad), on past the next Sa.
 function keySemi(code, shift, cols) {
@@ -871,7 +869,7 @@ function keyCap(semi, cols) {
   return below ? '⇧' + below : '';
 }
 function addKeyCap(el, semi, cols) {
-  const k = keysOn() ? keyCap(semi, cols) : '';
+  const k = IS_COMPUTER ? keyCap(semi, cols) : ''; // shown only while keys play (body.keys-live)
   if (k) el.appendChild(Object.assign(document.createElement('kbd'), { className: 'keycap', textContent: k }));
 }
 const keysDown = new Map(); // key code -> how to let it go
@@ -1460,22 +1458,26 @@ function keyPadDown(code, shift) {
   showHeld(tch, elFor(idx, off));
   return true;
 }
+// The setting itself is the switch: ` (or the Settings buttons) turns it on and off, Esc turns it off.
 function setKeyMode(on) {
-  keyMode = on && keysOn();
-  if (!keyMode) releaseKeys();
-  document.body.classList.toggle('keys-live', keyMode);
-  $('keysPill').hidden = !keyMode;
+  S.keys = !!on && IS_COMPUTER;
+  save();
+  if (!S.keys) releaseKeys();
+  document.body.classList.toggle('keys-live', S.keys);
+  $('keysPill').hidden = !S.keys;
+  document.querySelectorAll('[data-keys]').forEach(b => b.classList.toggle('sel', b.dataset.keys === (S.keys ? 'on' : 'off')));
 }
 $('keysPill').onclick = () => setKeyMode(false);
+setKeyMode(S.keys);
 function releaseKeys() { for (const up of [...keysDown.values()]) up(); keysDown.clear(); }
 document.addEventListener('keydown', e => {
-  if (!keysOn() || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-  if (e.code === 'Backquote' || (e.code === 'Escape' && keyMode)) {
+  if (!IS_COMPUTER || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (e.code === 'Backquote' || (e.code === 'Escape' && S.keys)) {
     e.preventDefault();
-    if (!e.repeat) setKeyMode(e.code === 'Backquote' && !keyMode);
+    if (!e.repeat) setKeyMode(e.code === 'Backquote' && !S.keys);
     return;
   }
-  if (!keyMode || keySemi(e.code, false, [0]) == null) return;
+  if (!S.keys || keySemi(e.code, false, [0]) == null) return;
   e.preventDefault(); // the key is the pad's now (also keeps Recordings' own letter shortcuts off it)
   if (e.repeat || keysDown.has(e.code)) return;
   keyPadDown(e.code, e.shiftKey);
@@ -2105,7 +2107,7 @@ document.querySelectorAll('[data-labels]').forEach(b => { b.onclick = () => { S.
 document.querySelectorAll('[data-reeds]').forEach(b => { b.onclick = () => { S.reeds = b.dataset.reeds; save(); renderSettings(); previewHarmonium(); }; });
 document.querySelectorAll('[data-room]').forEach(b => { b.onclick = () => { S.room = b.dataset.room; save(); renderSettings(); applyRoom(); }; });
 document.querySelectorAll('[data-keys]').forEach(b => {
-  b.onclick = () => { S.keys = b.dataset.keys === 'on'; save(); renderSettings(); setKeyMode(false); buildPads(); if (typeof Rec !== 'undefined' && Rec.item) Rec.buildKeys(); };
+  b.onclick = () => setKeyMode(b.dataset.keys === 'on');
 });
 $('keysSetting').hidden = !IS_COMPUTER;
 document.querySelectorAll('[data-mix]').forEach(b => { b.onclick = () => { S.mix = b.dataset.mix; save(); renderSettings(); if (!micOn()) setAudioSession('playback'); }; });
