@@ -1504,3 +1504,7 @@ body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + e
 /* the bar stays at the top while the sheet (or a long list of saved versions) scrolls under it */
 .rec-writer > .dr-bar { position: sticky; top: 0; z-index: 1; background: var(--bg); padding-bottom: 4px; }
 #keysSetting:not([hidden]) { display: contents; }
+/* the key labels show only while playing from the keyboard (` starts, ` or Esc stops) */
+body:not(.keys-live) .keycap { display: none; }
+.keys-pill { position: fixed; left: 50%; bottom: calc(10px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 50; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--accent); background: var(--sa-bg); color: inherit; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.keys-pill kbd { font: 600 11px ui-monospace, Menlo, monospace; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; }

@@ -838,20 +838,40 @@ const heldCount = new Map(); // element -> number of fingers on it
 
 // Computer keys (see Computer keyboard below)
 const IS_COMPUTER = matchMedia('(hover: hover) and (pointer: fine)').matches;
-const IS_MAC = /Mac/.test(navigator.platform || navigator.userAgent);
-const KEY_CODES = ['KeyA', 'KeyW', 'KeyS', 'KeyE', 'KeyD', 'KeyF', 'KeyT', 'KeyG', 'KeyY', 'KeyH', 'KeyU', 'KeyJ',
-  'KeyK', 'KeyO', 'KeyL', 'KeyP', 'Semicolon', 'Quote'];
-const KEY_CAPS = ['A', 'W', 'S', 'E', 'D', 'F', 'T', 'G', 'Y', 'H', 'U', 'J', 'K', 'O', 'L', 'P', ';', "'"];
+// three rows of keys, three octaves: Q row taar, A row madhya, Z row mandra
+const KEY_ROWS = {
+  1: ['KeyQ', 'KeyW', 'KeyE', 'KeyR', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP'],
+  0: ['KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyH', 'KeyJ', 'KeyK', 'KeyL', 'Semicolon', 'Quote'],
+  '-1': ['KeyZ', 'KeyX', 'KeyC', 'KeyV', 'KeyB', 'KeyN', 'KeyM', 'Comma', 'Period', 'Slash'],
+};
+const KEY_LABEL = c => ({ Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/' })[c] || c.slice(3);
 const keysOn = () => IS_COMPUTER && S.keys;
-// The key for a note, in semitones from madhya Sa: plain where it can be, else with Shift or the low modifier.
-function keyCap(semi) {
-  if (semi >= 0 && semi < KEY_CAPS.length) return KEY_CAPS[semi];
-  if (semi >= 12 && semi - 12 < KEY_CAPS.length) return '⇧' + KEY_CAPS[semi - 12];
-  if (semi < 0 && semi + 12 >= 0) return (IS_MAC ? '⌃' : 'Alt ') + KEY_CAPS[semi + 12];
-  return '';
+let keyMode = false; // ` turns playing from the keyboard on and off
+// A row's keys walk the pads' notes from that octave's Sa (cols: the notes of one octave, semitones from Sa,
+// the lower form of a split pad), on past the next Sa.
+function keySemi(code, shift, cols) {
+  for (const r of [1, 0, -1]) {
+    const c = KEY_ROWS[r].indexOf(code);
+    if (c < 0) continue;
+    const n = cols.length;
+    return 12 * r + 12 * Math.floor(c / n) + cols[c % n] + (shift ? 1 : 0);
+  }
+  return null;
 }
-function addKeyCap(el, semi) {
-  const k = keysOn() ? keyCap(semi) : '';
+// The key for a note: its own octave's row, or Shift with the key a semitone below (the top half of a split pad).
+function keyCap(semi, cols) {
+  const plain = s => {
+    const r = clamp(Math.floor(s / 12), -1, 1), d = s - 12 * r, j = cols.indexOf(((d % 12) + 12) % 12);
+    if (d < 0 || j < 0) return '';
+    return KEY_LABEL(KEY_ROWS[r][Math.floor(d / 12) * cols.length + j] || 'Key');
+  };
+  const k = plain(semi);
+  if (k) return k;
+  const below = plain(semi - 1);
+  return below ? '⇧' + below : '';
+}
+function addKeyCap(el, semi, cols) {
+  const k = keysOn() ? keyCap(semi, cols) : '';
   if (k) el.appendChild(Object.assign(document.createElement('kbd'), { className: 'keycap', textContent: k }));
 }
 const keysDown = new Map(); // key code -> how to let it go
@@ -902,8 +922,9 @@ function buildPads() {
       el.className = 'pad' + (byPitch ? ' at-' + at : up ? '' : ' down') + (p.lo === 0 ? ' sa' : '');
       el.innerHTML = `<span class="sw">${swaraText(LETTERS[p.lo], p.oct)}</span><span class="tag">${swaraTag(r, p.lo)}</span>`;
     }
-    if (p.split) { addKeyCap(p.hiEl, p.oct * 12 + p.hi); addKeyCap(p.loEl, p.oct * 12 + p.lo); }
-    else addKeyCap(el, p.oct * 12 + p.lo);
+    const kc = cols.map(g => g[0]); // Settings > Computer keys: the key that plays it
+    if (p.split) { addKeyCap(p.hiEl, p.oct * 12 + p.hi, kc); addKeyCap(p.loEl, p.oct * 12 + p.lo, kc); }
+    else addKeyCap(el, p.oct * 12 + p.lo, kc);
     track.appendChild(el);
     p.el = el;
   }
@@ -1401,15 +1422,17 @@ function releaseAll() {
 }
 
 // ---------- Computer keyboard (Settings > Computer keys, offered only on a computer) ----------
-// Laid out like a piano's on the home row: A is Sa, the row above holds the notes in between
-// (A W S E D F T G Y H U J K = S r R g G m M P d D n N Ṡ), on past taar Sa to ' (taar ma).
-// Shift plays it an octave higher, Ctrl or Option (Alt) an octave lower. A key whose note isn't on the
-// pads plays nothing, as on a harmonium in a raga. A key is a finger held on its pad, so the second
-// finger setting holds for keys too: hold one key and press another to pull the held note there.
-function keyPadDown(code, semi) {
-  // Recordings: its own pads, by semitone from the singer's Sa
+// ` starts playing the pads from the keyboard, and ` or Esc stops it, so the keys aren't taken the rest of
+// the time. Three rows, three octaves: the A row plays madhya from Sa, the raga's notes in order
+// (Yaman: A S D F G H J K = S R G M P D N Ṡ), the Q row taar and the Z row mandra. Shift plays the note
+// a semitone up, the top half of a split pad (n → N). A key is a finger held on its pad, so Settings >
+// Second finger holds for keys too: hold one key and press another to pull the held note there.
+function keyPadDown(code, shift) {
+  // Recordings: its own pads, by semitone from the singer's Sa, walking the recording's scale
   if (typeof Rec !== 'undefined' && !$('recView').hidden) {
-    const b = Rec.item && Rec.keys.get(Rec.saN + semi);
+    if (!Rec.item) return false;
+    const cols = [...Rec.scale].sort((a, b) => a - b), semi = keySemi(code, shift, cols);
+    const b = semi == null ? null : Rec.keys.get(Rec.saN + semi) || (shift && Rec.keys.get(Rec.saN + semi - 1));
     if (!b) return false;
     b._down();
     keysDown.set(code, () => b._up());
@@ -1417,9 +1440,12 @@ function keyPadDown(code, semi) {
   }
   // the main pads, if they're on screen
   if (!info || document.querySelector('.sheet:not([hidden])') || !stage.getClientRects().length) return false;
-  const oct = Math.floor(semi / 12), off = semi - oct * 12;
-  const idx = pads.findIndex(p => p.oct === oct && p.offs.includes(off));
-  if (idx < 0) return false;
+  const semi = keySemi(code, shift, pads.slice(0, info.colsPerOctave).map(p => p.lo));
+  if (semi == null) return false;
+  const find = t => { const oct = Math.floor(t / 12), off = t - oct * 12, i = pads.findIndex(p => p.oct === oct && p.offs.includes(off)); return i < 0 ? null : [i, off]; };
+  const hit = find(semi) || (shift ? find(semi - 1) : null); // Shift where there's no note a semitone up: the note itself
+  if (!hit) return false;
+  const [idx, off] = hit;
   unlock();
   if (phrasePlayer) stopPhrase();
   const id = 'key:' + code;
@@ -1434,14 +1460,25 @@ function keyPadDown(code, semi) {
   showHeld(tch, elFor(idx, off));
   return true;
 }
+function setKeyMode(on) {
+  keyMode = on && keysOn();
+  if (!keyMode) releaseKeys();
+  document.body.classList.toggle('keys-live', keyMode);
+  $('keysPill').hidden = !keyMode;
+}
+$('keysPill').onclick = () => setKeyMode(false);
 function releaseKeys() { for (const up of [...keysDown.values()]) up(); keysDown.clear(); }
 document.addEventListener('keydown', e => {
-  if (!keysOn() || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
-  const base = KEY_CODES.indexOf(e.code);
-  if (base < 0) return;
+  if (!keysOn() || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (e.code === 'Backquote' || (e.code === 'Escape' && keyMode)) {
+    e.preventDefault();
+    if (!e.repeat) setKeyMode(e.code === 'Backquote' && !keyMode);
+    return;
+  }
+  if (!keyMode || keySemi(e.code, false, [0]) == null) return;
   e.preventDefault(); // the key is the pad's now (also keeps Recordings' own letter shortcuts off it)
   if (e.repeat || keysDown.has(e.code)) return;
-  keyPadDown(e.code, base + (e.shiftKey ? 12 : 0) - (e.ctrlKey || e.altKey ? 12 : 0));
+  keyPadDown(e.code, e.shiftKey);
 });
 document.addEventListener('keyup', e => {
   const up = keysDown.get(e.code);
@@ -2068,7 +2105,7 @@ document.querySelectorAll('[data-labels]').forEach(b => { b.onclick = () => { S.
 document.querySelectorAll('[data-reeds]').forEach(b => { b.onclick = () => { S.reeds = b.dataset.reeds; save(); renderSettings(); previewHarmonium(); }; });
 document.querySelectorAll('[data-room]').forEach(b => { b.onclick = () => { S.room = b.dataset.room; save(); renderSettings(); applyRoom(); }; });
 document.querySelectorAll('[data-keys]').forEach(b => {
-  b.onclick = () => { S.keys = b.dataset.keys === 'on'; save(); renderSettings(); buildPads(); if (typeof Rec !== 'undefined' && Rec.item) Rec.buildKeys(); };
+  b.onclick = () => { S.keys = b.dataset.keys === 'on'; save(); renderSettings(); setKeyMode(false); buildPads(); if (typeof Rec !== 'undefined' && Rec.item) Rec.buildKeys(); };
 });
 $('keysSetting').hidden = !IS_COMPUTER;
 document.querySelectorAll('[data-mix]').forEach(b => { b.onclick = () => { S.mix = b.dataset.mix; save(); renderSettings(); if (!micOn()) setAudioSession('playback'); }; });

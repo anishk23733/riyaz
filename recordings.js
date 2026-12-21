@@ -502,7 +502,7 @@ const Rec = {
       b.innerHTML = `<span>${swara}</span><small>${this.western(n)}</small>`;
       b.setAttribute('aria-label', `${swara} ${this.western(n)}`);
       this.press(b, 69 + n + this.shift, n);
-      addKeyCap(b, i); // Settings > Computer keys: the key that plays it
+      addKeyCap(b, i, [...this.scale].sort((x, y) => x - y)); // Settings > Computer keys: the key that plays it
       rows[cuts.filter(c => c <= j).length - 1].appendChild(b);
       this.keys.set(n, b);
     }
@@ -813,7 +813,7 @@ Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.f
 
 document.addEventListener('keydown', e => {
   if ($('recView').hidden || !Rec.item || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
-  // with Computer keys on, A and L play pads: [ ] and \ do Start, End and Loop as well
+  // while playing from the keyboard (Settings > Computer keys) the letters play pads: [ ] and \ do Start, End and Loop as well
   const act = { ' ': () => Rec.toggle(), a: () => Rec.setA(), b: () => Rec.setB(), r: () => Rec.fromA(), l: toggleLoop,
     '[': () => Rec.setA(), ']': () => Rec.setB(), '\\': toggleLoop,
     ArrowLeft: () => Rec.seek(Rec.now - 2), ArrowRight: () => Rec.seek(Rec.now + 2) }[e.key];

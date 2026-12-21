@@ -327,7 +327,7 @@
           <button data-labels="pitch">By pitch</button>
         </div>
         <div id="keysSetting" hidden>
-          <div class="label">Computer keys <span class="muted lower">· A is Sa, as on a piano · Shift higher, Ctrl or Option lower</span></div>
+          <div class="label">Computer keys <span class="muted lower">· <kbd>`</kbd> starts and stops · Q row taar, A row madhya, Z row mandra · Shift a semitone up</span></div>
           <div class="seg">
             <button data-keys="off">Off</button>
             <button data-keys="on">Play the pads</button>
@@ -400,6 +400,8 @@
   </div>
 
   <!-- Recordings: performances in library/, their sung line, and practice loops (recordings.js) -->
+  <button id="keysPill" class="keys-pill" hidden title="Stop playing from the keyboard">Playing the pads from the keyboard · <kbd>`</kbd> or <kbd>Esc</kbd> to stop</button>
+
   <section id="recView" class="rec" aria-label="Recordings" hidden>
     <div class="rec-head">
       <button id="recBack" class="sn-btn">Back</button>
