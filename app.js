@@ -1464,10 +1464,11 @@ function setKeyMode(on) {
   save();
   if (!S.keys) releaseKeys();
   document.body.classList.toggle('keys-live', S.keys);
-  $('keysPill').hidden = !S.keys;
+  const pill = $('keysPill');
+  if (pill) pill.hidden = !S.keys; // (missing only if an older cached page is running this script)
   document.querySelectorAll('[data-keys]').forEach(b => b.classList.toggle('sel', b.dataset.keys === (S.keys ? 'on' : 'off')));
 }
-$('keysPill').onclick = () => setKeyMode(false);
+if ($('keysPill')) $('keysPill').onclick = () => setKeyMode(false);
 setKeyMode(S.keys);
 function releaseKeys() { for (const up of [...keysDown.values()]) up(); keysDown.clear(); }
 document.addEventListener('keydown', e => {
@@ -2109,7 +2110,7 @@ document.querySelectorAll('[data-room]').forEach(b => { b.onclick = () => { S.ro
 document.querySelectorAll('[data-keys]').forEach(b => {
   b.onclick = () => setKeyMode(b.dataset.keys === 'on');
 });
-$('keysSetting').hidden = !IS_COMPUTER;
+if ($('keysSetting')) $('keysSetting').hidden = !IS_COMPUTER;
 document.querySelectorAll('[data-mix]').forEach(b => { b.onclick = () => { S.mix = b.dataset.mix; save(); renderSettings(); if (!micOn()) setAudioSession('playback'); }; });
 // A short Sa when the reeds change, so the difference can be heard straight away.
 function previewHarmonium() {

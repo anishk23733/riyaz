@@ -1,5 +1,5 @@
 // Bump this when you change files so phones pick up the new version.
-const CACHE = 'riyaz-v126';
+const CACHE = 'riyaz-v127';
 
 const ASSETS = [
   './',
@@ -63,7 +63,9 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     caches.open(CACHE).then(async cache => {
       const cached = await cache.match(e.request, { ignoreSearch: true });
-      const network = fetch(e.request)
+      // no-cache: check with the server rather than the browser's own HTTP cache, which GitHub Pages lets
+      // keep a file for 10 minutes, so one page can't get a new index.html with an old app.js or the reverse
+      const network = fetch(e.request, { cache: 'no-cache' })
         .then(res => { if (res.ok) cache.put(e.request, res.clone()); return res; })
         .catch(() => null);
       if (cached) { e.waitUntil(network); return cached; }
