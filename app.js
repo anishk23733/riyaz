@@ -1433,6 +1433,7 @@ function keyPadDown(code, shift) {
     const b = semi == null ? null : Rec.keys.get(Rec.saN + semi) || (shift && Rec.keys.get(Rec.saN + semi - 1));
     if (!b) return false;
     b._down();
+    b.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' }); // a higher or lower key brings its pad into view
     keysDown.set(code, () => b._up());
     return true;
   }
@@ -1444,6 +1445,7 @@ function keyPadDown(code, shift) {
   const hit = find(semi) || (shift ? find(semi - 1) : null); // Shift where there's no note a semitone up: the note itself
   if (!hit) return false;
   const [idx, off] = hit;
+  keepPadVisible(idx, true); // a higher or lower key brings its pad into view
   unlock();
   if (phrasePlayer) stopPhrase();
   const id = 'key:' + code;
