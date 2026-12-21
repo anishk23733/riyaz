@@ -475,6 +475,10 @@
           <div id="wrTake" class="wr-take"></div>
           <span id="wrTakeHint" class="wr-hint">Play the line on the pads: each note lands here.</span>
         </div>
+        <!-- or typed: when there's something here, Save and ▶ use it instead of what you played -->
+        <label class="wr-head" for="wrType"><b>Or type it</b> <span class="wr-hint">S R G m P · r g d n komal, M tivra · S. lower, S' higher</span></label>
+        <input id="wrType" class="wr-type" type="text" placeholder="e.g. N. R G M P" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <div id="wrTyped" class="wr-take wr-typed" aria-label="The notes you typed"></div>
         <div class="wr-actions">
           <button id="wrTakePlay" class="sn-btn" title="Hear your try on the harmonium, the way you played it" disabled>▶</button>
           <button id="wrUndo" class="sn-btn" title="Take off the last note" disabled>⌫</button>

@@ -813,6 +813,7 @@ Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.f
 
 document.addEventListener('keydown', e => {
   if ($('recView').hidden || !Rec.item || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return; // typing notes, or searching
   // while playing from the keyboard (Settings > Computer keys) the letters play pads: [ ] and \ do Start, End and Loop as well
   const act = { ' ': () => Rec.toggle(), a: () => Rec.setA(), b: () => Rec.setB(), r: () => Rec.fromA(), l: toggleLoop,
     '[': () => Rec.setA(), ']': () => Rec.setB(), '\\': toggleLoop,

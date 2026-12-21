@@ -2,7 +2,8 @@
 // Notes: work a song's notes out on the harmonium and keep them. A line at a time (Practice's lines,
 // drill.js: each lyric line, or aalap pieces), slowed to ½× and going round: listen, play it back on
 // the pads, and every note you play is captured, held as long as you held it. ▶ plays your try back
-// the way you played it; ⌫ takes the last note off, Clear starts again. Save keeps it under the line,
+// the way you played it; ⌫ takes the last note off, Clear starts again. Or type the notes instead: when
+// something's typed, Save and ▶ use that rather than what you played. Save keeps it under the line,
 // as many versions as you like, each to play, copy or delete. Kept on the phone per recording.
 // Sheet shows every line with what you saved under it, following the song as it plays through, with
 // the pads there to try variations over it (nothing caught).
@@ -35,6 +36,7 @@ const Writer = {
   toggle(on = !this.on) {
     if (on && Drill.on) Drill.toggle(false);
     this.on = on;
+    $('wrType').value = '';
     $('recView').classList.toggle('writer', on);
     $('recWriteBtn').classList.toggle('sel', on);
     $('recWriteBtn').setAttribute('aria-pressed', on);
@@ -75,6 +77,7 @@ const Writer = {
     Rec.loops = 0;
     Rec.audio.currentTime = c.start;
     this.take = [];
+    $('wrType').value = ''; // typed notes belong to the line they were typed for
     Rec.ui();
   },
   step(dir) {
@@ -176,13 +179,29 @@ const Writer = {
     x.d = +Math.max(0.08, performance.now() / 1000 - this.t0 - x.t).toFixed(3);
   },
   undo() { this.take.pop(); this.renderTake(); },
-  clear() { this.take = []; this.msg = ''; this.renderTake(); },
+  clear() { this.take = []; $('wrType').value = ''; this.msg = ''; this.renderTake(); },
+
+  // ---- typing the notes instead ----
+  // S r R g G m M P d D n N, as everywhere in the app; . after a note is the octave below, ' above ('' two).
+  // Sargam copied from here (dots above and below) reads back the same. Anything else is skipped.
+  typed() {
+    const sa = RF.saOctave(Rec.an, RF.mod12(Rec.sa - 9)), out = [];
+    const re = /([SrRgGmMPdDnN])(\u0323|\u0307|\u0308|\.|''?)?/g;
+    for (const [, l, o] of $('wrType').value.normalize('NFD').matchAll(re)) {
+      const oct = o === '.' || o === '\u0323' ? -1 : o === "'" || o === '\u0307' ? 1 : o === "''" || o === '\u0308' ? 2 : 0;
+      out.push({ n: sa + oct * 12 + LETTERS.indexOf(l), t: out.length * 0.5, d: 0.45 }); // evenly, to hear it back
+    }
+    return out;
+  },
+  // what Save and ▶ use: the typed notes if there are any, else what you played
+  get chosen() { const t = this.typed(); return t.length ? t : this.take; },
   save() {
-    if (!this.take.length) return;
-    const list = [...this.saved(), { notes: this.take, at: Date.now() }];
+    const notes = this.chosen, typed = notes !== this.take;
+    if (!notes.length) return;
+    const list = [...this.saved(), { notes, at: Date.now() }];
     this.setSaved(list);
-    this.msg = `Saved: ${this.text(this.take)}`;
-    this.take = [];
+    this.msg = `Saved${typed ? ' what you typed' : ''}: ${this.text(notes)}`;
+    if (typed) $('wrType').value = ''; else this.take = [];
     this.render();
     const rows = $('wrSaved').children;
     if (rows.length) rows[rows.length - 1].scrollIntoView({ block: 'nearest' }); // on a small phone it's below the fold
@@ -250,10 +269,15 @@ const Writer = {
     }
   },
   renderTake() {
-    const has = this.take.length > 0;
+    const has = this.take.length > 0, typed = this.typed();
     this.chips($('wrTake'), this.take);
+    this.chips($('wrTyped'), typed);
+    $('wrTake').classList.toggle('unused', typed.length > 0 && has); // the typed notes are the ones kept
     $('wrTakeHint').hidden = has;
-    for (const id of ['wrTakePlay', 'wrUndo', 'wrClear', 'wrSave']) $(id).disabled = !has;
+    $('wrUndo').disabled = !has;
+    $('wrClear').disabled = !has && !$('wrType').value;
+    for (const id of ['wrTakePlay', 'wrSave']) $(id).disabled = !has && !typed.length;
+    $('wrSave').textContent = typed.length ? 'Save typed' : 'Save';
     $('wrTakePlay').textContent = this.playing && this.playing.id === 'take' ? '■' : '▶';
   },
   render() {
@@ -298,7 +322,9 @@ $('recWriteBtn').onclick = () => { if (!Writer.on) Writer.toggle(true); }; // on
 $('wrPrev').onclick = () => Writer.step(-1);
 $('wrNext').onclick = () => Writer.step(1);
 $('wrPlay').onclick = () => { Writer.stopPlayback(); Rec.toggle(); setTimeout(() => Writer.render(), 50); };
-$('wrTakePlay').onclick = () => Writer.play(Writer.take, 'take');
+$('wrTakePlay').onclick = () => Writer.play(Writer.chosen, 'take');
+$('wrType').oninput = () => { Writer.msg = ''; Writer.stopPlayback(); Writer.renderTake(); $('wrMsg').textContent = ''; };
+$('wrType').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); Writer.save(); } };
 $('wrUndo').onclick = () => Writer.undo();
 $('wrClear').onclick = () => Writer.clear();
 $('wrSave').onclick = () => Writer.save();

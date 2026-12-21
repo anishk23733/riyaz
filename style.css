@@ -1479,6 +1479,10 @@ body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + e
 .wr-take:empty { display: none; }
 .wr-hint { font-size: 12px; color: var(--muted); line-height: 1.35; }
 .wr-hint[hidden] { display: none; }
+.wr-type { height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font: inherit; font-size: 18px; letter-spacing: .04em; }
+.wr-take.unused { opacity: .35; } /* typed notes win: what you played isn't what Save keeps */
+.wr-typed { font-size: 16px; color: var(--muted); padding: 0 4px; }
+.wr-type:not(:placeholder-shown) ~ .wr-typed { color: var(--text); }
 .wr-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .wr-actions .sn-btn { height: 32px; padding: 0 12px; font-size: 14px; }
 .wr-actions .sn-btn:disabled { opacity: .4; }
