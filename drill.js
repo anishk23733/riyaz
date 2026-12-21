@@ -395,7 +395,7 @@ const Drill = {
   },
 };
 
-$('recDrillBtn').onclick = () => Drill.toggle();
+$('recDrillBtn').onclick = () => { if (!Drill.on) Drill.toggle(true); }; // one of Song / Practice / Notes
 $('drPlay').onclick = () => { if (Drill.phase === 'listen') { Rec.audio.pause(); Drill.phase = 'idle'; Drill.show(); } else Drill.listen(); };
 $('drSong').onclick = () => { if (Drill.phase === 'song') { Rec.audio.pause(); Drill.phase = 'idle'; Drill.show(); } else Drill.song(); };
 $('drPrev').onclick = () => Drill.step(-1);

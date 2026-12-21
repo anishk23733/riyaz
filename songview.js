@@ -22,10 +22,10 @@ const SongView = {
     $('recView').classList.toggle('song', this.on);
     $('recView').classList.toggle('film', this.film);
     $('recView').classList.toggle('lyr', this.beside);
-    $('recLyBtn').hidden = this.portrait.matches || !this.film;
-    const shown = this.side && !Drill.on; // Practice has the phrase list there instead
-    $('recLyBtn').classList.toggle('sel', shown);
-    $('recLyBtn').setAttribute('aria-pressed', shown);
+    // only while listening: Practice and Notes have their own panel there
+    $('recLyBtn').hidden = this.portrait.matches || !this.film || Drill.on || (typeof Writer !== 'undefined' && Writer.on);
+    $('recLyBtn').classList.toggle('sel', this.side);
+    $('recLyBtn').setAttribute('aria-pressed', this.side);
   },
   setSide(on) {
     this.side = on;
@@ -303,4 +303,4 @@ for (const ev of ['touchmove', 'wheel']) {
 }
 $('recLyBack').onclick = () => SongView.follow(true);
 $('recLine').onclick = () => SongView.loop();
-$('recLyBtn').onclick = () => SongView.setSide(Drill.on || !SongView.side);
+$('recLyBtn').onclick = () => SongView.setSide(!SongView.side);

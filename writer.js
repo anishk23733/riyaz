@@ -294,7 +294,7 @@ const Writer = {
   },
 };
 
-$('recWriteBtn').onclick = () => Writer.toggle();
+$('recWriteBtn').onclick = () => { if (!Writer.on) Writer.toggle(true); }; // one of Song / Practice / Notes
 $('wrPrev').onclick = () => Writer.step(-1);
 $('wrNext').onclick = () => Writer.step(1);
 $('wrPlay').onclick = () => { Writer.stopPlayback(); Rec.toggle(); setTimeout(() => Writer.render(), 50); };
@@ -302,5 +302,5 @@ $('wrTakePlay').onclick = () => Writer.play(Writer.take, 'take');
 $('wrUndo').onclick = () => Writer.undo();
 $('wrClear').onclick = () => Writer.clear();
 $('wrSave').onclick = () => Writer.save();
-$('wrCopyAll').onclick = () => Writer.copyAll();
+$('wrCopyAll').onclick = () => { Rec.menu(false); Writer.copyAll(); }; // in ⋯ while writing notes
 $('wrSheetBtn').onclick = () => Writer.showSheet(!Writer.sheet);

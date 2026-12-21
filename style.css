@@ -1047,7 +1047,7 @@ button:focus:not(:focus-visible) { outline: none; }
 #singView.keys .keys-stage { display: flex; }
 .keys-stage { flex: 1; min-height: 0; flex-direction: column; gap: 6px; padding: 4px 12px 4px 10px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .kb-scroll { flex: 1; min-height: 130px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
-.kb-board { height: 100%; width: var(--kb-width, 100%); display: flex; flex-direction: column; gap: 3px; }
+.kb-board { height: 100%; width: calc(var(--kb-count, 24) / 24 * 100%); display: flex; flex-direction: column; gap: 3px; }
 .kb-grid { display: grid; gap: 2px; }
 .kb-bars { flex: 1; min-height: 0; grid-template-rows: 100%; }
 .kb-col { display: flex; align-items: flex-end; justify-content: center; min-height: 0; }
@@ -1105,14 +1105,14 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec-tools > * { flex: none; }
 .rec-head .rec-title { min-width: 110px; } /* the tools scroll before the title disappears */
 .rt-row { display: contents; } /* two rows only sideways on a phone (below) */
-/* the speeds as one button that opens the phone's own picker, on a phone either way up */
-.rec-speed-pick { display: none; position: relative; }
-.rec-speed-pick select { -webkit-appearance: none; appearance: none; height: 28px; padding: 0 24px 0 12px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font: 600 13px/1 inherit; font-family: inherit; }
-.rec-speed-pick::after { content: '▾'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--muted); pointer-events: none; }
+/* the tracks and the speeds as one button each that opens the phone's own picker, on a phone either way up */
+.rec-pick { display: none; position: relative; }
+.rec-pick select { -webkit-appearance: none; appearance: none; height: 28px; padding: 0 24px 0 12px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font: 600 13px/1 inherit; font-family: inherit; }
+.rec-pick::after { content: '▾'; position: absolute; right: 10px; top: 50%; transform: translateY(-50%); font-size: 10px; color: var(--muted); pointer-events: none; }
 @media (max-width: 700px), (max-height: 500px) {
-  #recSpeed { display: none; }
-  .rec-speed-pick { display: block; }
-  .rec.song .rec-speed-pick select { height: 32px; border-radius: 16px; }
+  #recSpeed, #recTrack { display: none; }
+  .rec-pick { display: block; }
+  .rec.song .rec-pick select { height: 32px; border-radius: 16px; }
 }
 /* sideways on a phone the tools don't fit one row: two rows beside the title, right-aligned, and the
    title (with its film under it) takes the room to their left */
@@ -1196,7 +1196,19 @@ button:focus:not(:focus-visible) { outline: none; }
 .rk { flex-direction: column; }
 .rk small { font-size: 10px; font-weight: 500; opacity: .65; }
 .rk.out small { font-size: 8px; }
-#recTop { white-space: nowrap; padding: 0 10px; border-color: var(--accent); color: var(--accent); }
+/* Listen / Practice / Notes, Sing with the mic, the highest note beside Sa, and ⋯ for the rest */
+.rec-head { position: relative; }
+.rec-mode button { white-space: nowrap; }
+.rec-mic { display: inline-flex; align-items: center; gap: 5px; }
+.rec-high { font-style: normal; font-size: 12px; color: var(--muted); margin-left: 4px; }
+.rec-high:empty { display: none; }
+.rec-more { flex: none; width: 34px; height: 32px; padding: 0; border-radius: 16px; font-size: 18px; line-height: 1; letter-spacing: 1px; }
+.rec-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 5; min-width: 230px; max-width: calc(100vw - 20px); display: flex; flex-direction: column; padding: 6px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface-2); box-shadow: 0 12px 32px rgba(0, 0, 0, .55); }
+.rec-menu[hidden] { display: none; }
+.rm-item { display: block; text-align: left; padding: 11px 12px; border: 0; border-radius: 9px; background: none; color: var(--text); font: inherit; font-size: 14px; text-decoration: none; }
+.rm-item:active { background: var(--surface-3); }
+.rm-item[hidden] { display: none; }
+.rm-item:disabled { color: var(--muted); opacity: 1; }
 .rec-item strong { flex: none; font-size: 13px; color: var(--accent); white-space: nowrap; }
 .rec-tabs button { white-space: nowrap; }
 /* one row of controls: the time gives way first, and it scrolls if it still can't fit */
@@ -1217,7 +1229,7 @@ button:focus:not(:focus-visible) { outline: none; }
   .rec-list { overflow-x: hidden; }
   .rec-list .rec-bar { flex-wrap: wrap; }
   #recTrack button { padding: 0 7px; } /* five tracks and the speed on one row */
-  .rec-list .rec-search { flex-basis: 100%; }
+  .rec-list .rec-search { flex: 1 1 120px; }
   .rec-list .rec-item { flex-wrap: wrap; row-gap: 3px; }
   .rec-list .rec-item b { flex: 1; min-width: 0; white-space: normal; }
   .rec-list .rec-item span { order: 1; flex-basis: 100%; }
@@ -1226,7 +1238,11 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec.song .rec-head { flex-wrap: wrap; row-gap: 8px; }
 .rec.song .rec-title { flex-direction: column; gap: 1px; }
 .rec.song .rec-title b, .rec.song .rec-title span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.rec.song .rec-tools { flex-basis: 100%; flex-wrap: wrap; justify-content: space-between; gap: 6px; }
+.rec.song .rec-more { order: 1; }
+.rec.song .rec-tools { order: 2; flex-basis: 100%; flex-direction: column; align-items: stretch; gap: 8px; }
+.rec.song .rt-row { display: flex; align-items: center; gap: 6px; }
+.rec.song .rec-mode { flex: 1; height: 32px; }
+.rec.song .rec-sa { margin-left: auto; }
 .rec.song .rec-tools[hidden] { display: none; }
 .rec.song .rec-tools .sn-btn { height: 32px; border-radius: 16px; white-space: nowrap; align-items: center; justify-content: center; }
 .rec.song #recLine.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
@@ -1293,6 +1309,7 @@ button:focus:not(:focus-visible) { outline: none; }
   .sing-notes .sn-list { order: 10; flex-basis: 100%; height: 30px; }
   .sr-sw { font-size: 44px; }
   .kb-controls { flex-wrap: wrap; row-gap: 6px; }
+  .kb-board { width: calc(var(--kb-count, 13) / 13 * 100%); } /* about an octave across, keys wide enough to read */
   .kb-read { flex-basis: 100%; order: 10; text-align: left; }
   .fp-body { flex-direction: column; }
   .fp-left { flex: 0 0 38%; border-right: none; border-bottom: 1px solid #26262b; }
@@ -1353,7 +1370,6 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec.lyr:not(.song) #recLine.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 @media (max-height: 500px) { .rec.lyr:not(.song) .ly-scroll li > button { font-size: 16px; padding: 5px 4px; } }
 #recLyBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
-#recDrillBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 #recSingBtn.sel { background: #12303d; border-color: #6fd3ff; color: #6fd3ff; }
 .so-card { align-items: flex-start; }
 .so-card .silent-ico { color: #6fd3ff; }
@@ -1453,7 +1469,6 @@ body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + e
 .rec.writer:not(.song) .rec-stage { grid-area: stage; }
 .rec.writer:not(.song) .rec-keys { grid-area: keys; }
 .rec.writer:not(.song) .rec-writer { grid-area: writer; }
-#recWriteBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 .wr-top { display: flex; align-items: baseline; gap: 8px; }
 .wr-line { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wr-where { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }

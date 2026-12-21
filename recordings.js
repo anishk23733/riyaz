@@ -84,6 +84,8 @@ const Rec = {
     $('recList').hidden = false;
     $('recPlayer').hidden = true;
     $('recTools').hidden = true;
+    $('recMore').hidden = true;
+    this.menu(false);
     $('recName').textContent = 'Recordings';
     $('recSub').textContent = '';
     const el = $('recList');
@@ -97,7 +99,7 @@ const Rec = {
     const mem = this.memory(), starred = x => !!(mem[x.id] && mem[x.id].star);
     const byStar = (a, b) => starred(b[0]) - starred(a[0]); // starred first, otherwise as they were
     const star = (x, i) => `<button class="rec-star${starred(x) ? ' on' : ''}" data-star="${i}" aria-pressed="${starred(x)}" aria-label="${starred(x) ? 'Unstar' : 'Star'} ${esc(x.title)}">${starred(x) ? '★' : '☆'}</button>`;
-    const row = (x, i, name, about) => `<div class="rec-row" data-q="${esc([x.title, x.artist, x.film, x.raga, x.raag, x.near].filter(Boolean).join(' ').toLowerCase())}">${star(x, i)}<button class="rec-item" data-i="${i}"><b>${esc(name)}</b><span>${esc(about)}</span><strong data-top="${i}"></strong><em>${this.time(x.seconds)}</em></button>${this.link(x.source)}</div>`;
+    const row = (x, i, name, about) => `<div class="rec-row" data-q="${esc([x.title, x.artist, x.film, x.raga, x.raag, x.near].filter(Boolean).join(' ').toLowerCase())}">${star(x, i)}<button class="rec-item" data-i="${i}"><b>${esc(name)}</b><span>${esc(about)}</span><strong data-top="${i}"></strong><em>${this.time(x.seconds)}</em></button></div>`;
     const all = this.items.map((x, i) => [x, i]);
     const tabs = `<div class="seg small-seg rec-tabs" role="group" aria-label="Kind of music">
       <button data-tab="hindustani"${tab === 'hindustani' ? ' class="sel"' : ''}>Hindustani</button><button data-tab="film"${tab === 'film' ? ' class="sel"' : ''}>Film songs</button></div>
@@ -194,10 +196,6 @@ const Rec = {
     $('recNone').hidden = shown > 0 || !words.length;
   },
 
-  // Where a recording came from.
-  link(url) {
-    return /^https:\/\//.test(url || '') ? `<a class="sn-btn rec-src" href="${esc(url)}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>` : '';
-  },
 
   async load(item) {
     let data;
@@ -232,11 +230,20 @@ const Rec = {
     $('recList').hidden = true;
     $('recPlayer').hidden = false;
     $('recTools').hidden = false;
+    $('recMore').hidden = false;
+    // where it came from, in the ⋯ menu
+    const src = /^https:\/\//.test(item.source || '') ? item.source : '';
+    $('recSrc').hidden = !src;
+    if (src) $('recSrc').href = src;
     $('recName').textContent = `${item.kind === 'film' ? item.title : item.raga} · ${item.artist}`;
     $('recSub').textContent = this.about();
     $('recTrack').querySelector('[data-track="voice"]').hidden = !item.voice;
     $('recTrack').querySelector('[data-track="music"]').hidden = !item.music;
     $('recTrack').querySelector('[data-track="guide"]').hidden = !item.guide;
+    // on a phone the same choices are one picker: only the tracks this recording has
+    $('recTrackSel').innerHTML = [['audio', 'Full song'], ['voice', 'Voice only', item.voice], ['music', 'Instrumental', item.music],
+      ['guide', 'Guide', item.guide], ['harm', 'Harmonium']].filter(x => x.length === 2 || x[2])
+      .map(([v, name]) => `<option value="${v}">${name}</option>`).join('');
     SingOver.reset();
     this.harmOff();
     this.tune = this.keysFor();
@@ -446,6 +453,8 @@ const Rec = {
   },
 
   step(dir) {
+    // looping: ⏮ goes back to the loop's start first
+    if (dir < 0 && this.loop && this.a != null && this.now > this.a + 0.5) { this.seek(this.a); return; }
     if (SongView.step(dir)) return;
     const t = this.now;
     const p = dir > 0 ? this.phrases.find(x => x.start > t + 0.2) : [...this.phrases].reverse().find(x => x.start < t - 1);
@@ -546,19 +555,22 @@ const Rec = {
       b.hidden = !name;
       b.disabled = !!on;
       b.dataset.name = name || '';
-      // with a raga button beside it, the thaat one needn't say Set too
-      b.textContent = on ? `✓ ${name}` : id === 'recThaat' && c.raga ? name : `Set ${name}`;
+      b.textContent = on ? `✓ Your pads are on ${name}` : `Set your pads to ${name}`;
       b.title = `Put your pads and tanpura on ${name}, at this Sa`;
     }
     $('recTop').hidden = !this.top;
-    if (this.top) $('recTop').textContent = `Highest ${this.western(this.top.n)}`;
+    if (this.top) $('recTop').textContent = `Go to the highest note, ${this.western(this.top.n)}`;
+    $('recHigh').textContent = this.top ? `↑${this.western(this.top.n)}` : '';
     $('recShift').textContent = this.shift ? `${this.shift > 0 ? '+' : '−'}${Math.abs(this.shift)}` : '';
     document.querySelectorAll('[data-track]').forEach(b => b.classList.toggle('sel', b.dataset.track === this.track));
+    $('recTrackSel').value = this.track;
+    const listening = !(typeof Drill !== 'undefined' && Drill.on) && !(typeof Writer !== 'undefined' && Writer.on);
+    $('recListenBtn').classList.toggle('sel', listening);
+    $('wrCopyAll').hidden = listening || !Writer.on;
     $('recA').classList.toggle('sel', this.a != null);
-    $('recB').classList.toggle('sel', this.b != null);
-    $('recLoop').classList.toggle('sel', this.loop);
-    $('recFrom').disabled = this.a == null;
+    $('recB').classList.toggle('sel', this.b != null && this.loop);
     $('recClearAB').hidden = this.a == null;
+    SongView.sync();
     if (typeof SingOver !== 'undefined') SingOver.ui();
     if (typeof Writer !== 'undefined') Writer.render();
   },
@@ -738,20 +750,36 @@ const Rec = {
 
 $('recBtn').onclick = () => Rec.open();
 $('recBack').onclick = () => { if (Rec.item) { Rec.leave(); Rec.showList(); } else Rec.close(); };
-$('recTop').onclick = () => { if (Rec.top) Rec.seek(Rec.top.start - 1); };
-for (const id of ['recRaga', 'recThaat']) $(id).onclick = () => Rec.use($(id).dataset.name);
+$('recTop').onclick = () => { if (Rec.top) Rec.seek(Rec.top.start - 1); Rec.menu(false); };
+// ⋯ opens the menu; a tap anywhere else, or on one of its items, closes it
+Rec.menu = open => {
+  $('recMenu').hidden = !open;
+  $('recMore').setAttribute('aria-expanded', open);
+  $('recMore').classList.toggle('sel', open);
+};
+$('recMore').onclick = e => { e.stopPropagation(); Rec.menu($('recMenu').hidden); };
+$('recSrc').onclick = () => Rec.menu(false);
+document.addEventListener('pointerdown', e => {
+  if (!$('recMenu').hidden && !e.target.closest('#recMenu, #recMore')) Rec.menu(false);
+});
+$('recListenBtn').onclick = () => {
+  if (Drill.on) Drill.toggle(false);
+  if (Writer.on) Writer.toggle(false);
+  Rec.ui();
+};
+for (const id of ['recRaga', 'recThaat']) $(id).onclick = () => { Rec.use($(id).dataset.name); Rec.menu(false); };
 $('recPlay').onclick = () => Rec.toggle();
 $('recPrev').onclick = () => Rec.step(-1);
 $('recNext').onclick = () => Rec.step(1);
 $('recA').onclick = () => Rec.setA();
 $('recB').onclick = () => Rec.setB();
-$('recFrom').onclick = () => Rec.fromA();
-$('recLoop').onclick = () => { Rec.loop = !Rec.loop; Rec.ui(); };
+const toggleLoop = () => { Rec.loop = !Rec.loop && Rec.a != null && Rec.b != null; Rec.ui(); };
 $('recClearAB').onclick = () => Rec.clearAB();
 $('recSaDown').onclick = () => Rec.setShift(Rec.shift - 1);
 $('recSaUp').onclick = () => Rec.setShift(Rec.shift + 1);
 document.querySelectorAll('[data-speed]').forEach(b => { b.onclick = () => Rec.speed(Number(b.dataset.speed)); });
 $('recSpeedSel').onchange = e => Rec.speed(Number(e.target.value)); // on a phone, the speeds in one button
+$('recTrackSel').onchange = e => Rec.setTrack(e.target.value); // and the tracks
 document.querySelectorAll('[data-track]').forEach(b => { b.onclick = () => Rec.setTrack(b.dataset.track); });
 
 Rec.audio.addEventListener('error', () => { $('recSub').textContent = "Couldn't play the audio."; });
@@ -786,8 +814,8 @@ Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.f
 document.addEventListener('keydown', e => {
   if ($('recView').hidden || !Rec.item || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
   // with Computer keys on, A and L play pads: [ ] and \ do Start, End and Loop as well
-  const act = { ' ': () => Rec.toggle(), a: () => Rec.setA(), b: () => Rec.setB(), r: () => Rec.fromA(), l: () => $('recLoop').click(),
-    '[': () => Rec.setA(), ']': () => Rec.setB(), '\\': () => $('recLoop').click(),
+  const act = { ' ': () => Rec.toggle(), a: () => Rec.setA(), b: () => Rec.setB(), r: () => Rec.fromA(), l: toggleLoop,
+    '[': () => Rec.setA(), ']': () => Rec.setB(), '\\': toggleLoop,
     ArrowLeft: () => Rec.seek(Rec.now - 2), ArrowRight: () => Rec.seek(Rec.now + 2) }[e.key];
   if (act) { e.preventDefault(); act(); }
 });

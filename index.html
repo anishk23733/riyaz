@@ -404,21 +404,32 @@
     <div class="rec-head">
       <button id="recBack" class="sn-btn">Back</button>
       <div class="rec-title"><b id="recName">Recordings</b><span id="recSub"></span></div>
+      <!-- two rows: what you're doing with the song, then how it sounds -->
       <div id="recTools" class="rec-tools" hidden>
         <div class="rt-row">
-        <button id="recSingBtn" class="sn-btn" aria-pressed="false" title="Sing over the song: your voice drawn over the singer's">Sing</button>
+        <div id="recMode" class="seg small-seg sn-axis rec-mode" role="group" aria-label="What to do with the song">
+          <button id="recListenBtn" title="The song: play it and follow along">Song</button><button id="recDrillBtn" aria-pressed="false" title="Learn it phrase by phrase: listen, then sing it back">Practice</button><button id="recWriteBtn" aria-pressed="false" title="Work the notes out on the harmonium: hear a line, play it on the pads, save what you played">Notes</button>
+        </div>
+        <button id="recSingBtn" class="sn-btn rec-mic" aria-pressed="false" title="Sing over the song: your voice drawn over the singer's"><svg width="14" height="14" viewBox="0 0 18 18" aria-hidden="true"><rect x="6.2" y="1.8" width="5.6" height="9.4" rx="2.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.6 8.6a5.4 5.4 0 0 0 10.8 0M9 14v2.4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg>Sing</button>
         <button id="recSingClear" class="sn-btn" title="Clear your voice from the whole song" hidden>Clear</button>
-        <button id="recWriteBtn" class="sn-btn" aria-pressed="false" title="Work the notes out on the harmonium: hear a line, play it on the pads, save what you played">Notes</button>
-        <button id="recDrillBtn" class="sn-btn" aria-pressed="false" title="Learn it phrase by phrase: listen, then sing it back">Practice</button>
         <button id="recLyBtn" class="sn-btn" aria-pressed="false" title="The lyrics beside the graph" hidden>Lyrics</button>
-        <button id="recTop" class="sn-btn" title="Go to the highest note"></button>
-        <span class="rec-sa"><button id="recSaDown" class="sn-btn" aria-label="Play a semitone lower">‹</button><span>Sa <b id="recSa"></b> <em id="recShift"></em></span><button id="recSaUp" class="sn-btn" aria-label="Play a semitone higher">›</button></span>
         </div>
         <div class="rt-row">
         <div id="recTrack" class="seg small-seg sn-axis"><button data-track="audio">Full</button><button data-track="voice">Voice</button><button data-track="music" title="The song without the voice, to sing over">Instrumental</button><button data-track="guide" title="The music with the voice quieter: to sing over while following it">Guide</button><button data-track="harm" title="The sung notes played on the harmonium">Harmonium</button></div>
+        <label class="rec-pick rec-track-pick" aria-label="What to hear"><select id="recTrackSel"></select></label>
         <div id="recSpeed" class="seg small-seg sn-axis"><button data-speed="0.333">⅓×</button><button data-speed="0.5">½×</button><button data-speed="0.75">¾×</button><button data-speed="1">1×</button></div>
-        <label class="rec-speed-pick" aria-label="Speed"><select id="recSpeedSel"><option value="0.333">⅓×</option><option value="0.5">½×</option><option value="0.75">¾×</option><option value="1">1×</option></select></label>
+        <label class="rec-pick rec-speed-pick" aria-label="Speed"><select id="recSpeedSel"><option value="0.333">⅓×</option><option value="0.5">½×</option><option value="0.75">¾×</option><option value="1">1×</option></select></label>
+        <span class="rec-sa"><button id="recSaDown" class="sn-btn" aria-label="Play a semitone lower">‹</button><span>Sa <b id="recSa"></b> <em id="recShift"></em><em id="recHigh" class="rec-high" title="The highest note sung, at this Sa"></em></span><button id="recSaUp" class="sn-btn" aria-label="Play a semitone higher">›</button></span>
         </div>
+      </div>
+      <!-- ⋯: the things you do once per song -->
+      <button id="recMore" class="sn-btn rec-more" aria-label="More" aria-haspopup="menu" aria-expanded="false" hidden>⋯</button>
+      <div id="recMenu" class="rec-menu" role="menu" hidden>
+        <button id="recRaga" class="rm-item" role="menuitem"></button>
+        <button id="recThaat" class="rm-item" role="menuitem"></button>
+        <button id="recTop" class="rm-item" role="menuitem"></button>
+        <button id="wrCopyAll" class="rm-item" role="menuitem" title="Everything you've saved, line by line, under its words" hidden>Copy all your saved notes</button>
+        <a id="recSrc" class="rm-item" role="menuitem" target="_blank" rel="noopener noreferrer">Open on YouTube ↗</a>
       </div>
     </div>
     <div id="recList" class="rec-list"></div>
@@ -471,9 +482,6 @@
         <div id="wrSavedHead" class="wr-head" hidden><b>Saved for this line</b></div>
         <div id="wrSaved" class="wr-saved-list"></div>
         <div id="wrMsg" class="wr-msg" role="status"></div>
-        <div class="wr-actions">
-          <button id="wrCopyAll" class="sn-btn" title="Everything you've saved, line by line, under its words">Copy all saved</button>
-        </div>
         </div>
       </div>
       <div class="rec-controls">
@@ -481,14 +489,10 @@
         <button id="recPlay" class="sn-btn rec-play">Play</button>
         <button id="recNext" class="sn-btn" aria-label="Next phrase">⏭</button>
         <button id="recLine" class="sn-btn song-only" title="Go round the line being sung" disabled>Loop line</button>
-        <button id="recA" class="sn-btn" title="Set the start of a loop">Start</button>
-        <button id="recB" class="sn-btn" title="Set the end of a loop">End</button>
-        <button id="recFrom" class="sn-btn" aria-label="Play from the start mark" title="Play from the start mark" disabled>↺</button>
-        <button id="recLoop" class="sn-btn">Loop</button>
-        <button id="recClearAB" class="sn-btn" aria-label="Clear the marks" hidden>✕</button>
+        <button id="recA" class="sn-btn" title="Mark where a loop starts">Start</button>
+        <button id="recB" class="sn-btn" title="Mark where it ends: it loops from Start to here">End</button>
+        <button id="recClearAB" class="sn-btn" aria-label="Clear the loop" hidden>✕</button>
         <span id="recInfo" class="rec-info"></span>
-        <button id="recRaga" class="sn-btn"></button>
-        <button id="recThaat" class="sn-btn"></button>
       </div>
       <audio id="recAudio" preload="metadata" playsinline></audio>
     </div>

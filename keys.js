@@ -10,7 +10,6 @@
 // =====================================================================
 const WESTERN = { Kalyan: 'Lydian', Bilawal: 'major', Khamaj: 'Mixolydian', Kafi: 'Dorian', Asavari: 'natural minor', Bhairavi: 'Phrygian', Bhairav: 'double harmonic' };
 const mod12 = n => ((n % 12) + 12) % 12;
-const KB_VIEW = 24;       // keys across the screen; the rest are a swipe away
 const FOLLOW_AFTER = 4000; // ms after you scroll before the keyboard follows your voice again
 
 const Keys = {
@@ -113,7 +112,7 @@ const Keys = {
     this.lo = lo; this.count = count;
     const cols = `repeat(${count}, minmax(0, 1fr))`;
     for (const id of ['kbBars', 'kbKeys', 'kbStrip']) { $(id).style.gridTemplateColumns = cols; $(id).textContent = ''; }
-    $('kbScroll').style.setProperty('--kb-width', count / KB_VIEW * 100 + '%');
+    $('kbScroll').style.setProperty('--kb-count', count); // style.css shows 24 across, 13 upright; the rest are a swipe away
     this.cells = [];
     const add = (parent, cls) => { const d = document.createElement('div'); d.className = cls; $(parent).appendChild(d); return d; };
     for (let i = 0; i < count; i++) {
