@@ -18,9 +18,10 @@ The words are lined up with library/film/<song>/voice.m4a by a model that hears 
 A line with no cuts gets suggested ones: two or three words each, after a held note or a rest where
 there is one. Read them, move the "|"s that split the sense, and run it again. What it writes is
 
-  [00:17.65] <00:17.65>Jo tu na tha,<00:22.35> <00:22.38>karte the hum<00:27.05> …
+  [00:17.63] <00:17.63>Jo tu na tha,<00:22.35> <00:22.38>karte the hum<00:27.05> …
 
 each phrase between the moment it starts and the moment it ends, which the app plays as they are.
+A phrase it puts in the wrong place can be given a time to look near: "| <04:30.85>rehne lage".
 """
 import argparse, json, re, subprocess, sys
 from pathlib import Path
@@ -33,7 +34,7 @@ SR, HOP = 16000, 0.02
 LETTERS = "-aienoutsrmkldghybpwcvjzf'qx"  # the model's alphabet; '-' is "nothing new"
 INDEX = {c: i for i, c in enumerate(LETTERS)}
 LEAD = 0.04     # a phrase starts this much before its first sound, so a player that seeks a little late doesn't clip it
-MARGIN = 4.0    # how far a line's words may be from its stamps, seconds
+MARGIN = 4.0    # how far a line's words may be from its stamps, seconds (--margin)
 
 # ---------------------------------------------------------------- what the model hears
 
@@ -107,7 +108,11 @@ def read(path):
         row = {'t': int(m[1]) * 60 + float(m[2]), 'tag': tag[1] if tag else '', 'meaning': meaning if tab else None, 'phrases': None}
         bits = MARK.split(body)
         if '|' in body:
-            row['phrases'] = [(clean(p), None, None) for p in MARK.sub(' ', body).split('|') if clean(p)]
+            row['phrases'] = []
+            for p in body.split('|'):
+                m2 = re.match(r'\s*<(\d+):(\d+(?:\.\d+)?)>', p)  # a time typed after a "|" is a hint
+                if clean(MARK.sub(' ', p)):
+                    row['phrases'].append((clean(MARK.sub(' ', p)), int(m2[1]) * 60 + float(m2[2]) if m2 else None, None))
         elif len(bits) > 1 and not bits[0].strip():
             at = [int(bits[k]) * 60 + float(bits[k + 1]) for k in range(1, len(bits), 3)]
             text = [clean(bits[k + 2]) for k in range(1, len(bits), 3)]
@@ -153,7 +158,8 @@ def best_path(E, tokens, first, last, stamp):
     for k, c in enumerate(tokens):
         cost[:, 2 * k + 1] = -1.0 if c < 0 else E[:, c]
         if stamp[k] is not None:
-            cost[:, 2 * k + 1] -= 2 * np.maximum(0, np.abs(np.arange(T) * HOP - stamp[k]) - 0.5)
+            t, pull = stamp[k]
+            cost[:, 2 * k + 1] -= pull * np.maximum(0, np.abs(np.arange(T) * HOP - t) - 0.5 / pull ** 0.5)
     letter = np.arange(S) % 2 == 1
     skip = letter.copy()  # straight from one letter to the next, unless it's the same letter twice
     for k in range(1, N):
@@ -227,7 +233,7 @@ def fade(L, last, limit, loud):
     return (b - quiet) / 200 + min(0.05, quiet / 200)
 
 
-def align(song, rows):
+def align(song, rows, margin=MARGIN):
     folder = ROOT / 'library' / 'film' / song
     x = sound(folder / 'voice.m4a')
     E = hear(song, x)
@@ -240,18 +246,26 @@ def align(song, rows):
     ends = {id(a) for a, b in zip(timed, timed[1:]) if not b['text']}  # lines whose end is stamped
     words = []
     for r in sung:
-        lo = max(0, int((r['t'] - MARGIN) / HOP))
-        hi = min(T, int(((r['next'] if r['next'] else T * HOP) + (1 if id(r) in ends else MARGIN)) / HOP))
+        lo = max(0, int((r['t'] - margin) / HOP))
+        hi = min(T, int(((r['next'] if r['next'] else T * HOP) + (0.4 if id(r) in ends else margin)) / HOP))
         tokens.append(-1); first.append(max(0, lo - 3000)); last.append(hi); where.append(None); stamp.append(None)
-        new = True
+        hint = None
         r['words'] = []
-        for w in r['text'].split():
+        near, k = {}, 0  # phrases that have a time already are looked for there
+        for text, t, _ in r['phrases'] or []:
+            near[k] = t
+            k += len(text.split())
+        for i, w in enumerate(r['text'].split()):
+            if near.get(i) is not None:
+                hint = near[i], 20
+            elif i == 0:
+                hint = r['t'], 2
             word = {'text': w, 'say': spell(next(roman)), 'spans': []}
             r['words'].append(word)
             for c in word['say']:
                 tokens.append(INDEX[c]); first.append(lo); last.append(hi); where.append(word)
-                stamp.append(r['t'] if new else None)
-                new = False
+                stamp.append(hint)
+                hint = None
             if word['say']:
                 words.append(word)
     tokens.append(-1); first.append(0); last.append(T); where.append(None); stamp.append(None)
@@ -365,13 +379,14 @@ def main():
     ap.add_argument('--show', action='store_true')
     ap.add_argument('--suggest', action='store_true')
     ap.add_argument('--check', action='store_true')
+    ap.add_argument('--margin', type=float, default=MARGIN, help='how many seconds off the stamps may be: 1 when they are good and the words get lost in an aalap')
     a = ap.parse_args()
     song = a.song.rstrip('/').split('/')[-1]
     path = ROOT / 'lyrics' / f'{song}.lrc'
     rows = read(path)
     old = [r['t'] for r in rows if r.get('sung')]
     was = [[p[:] for p in r['phrases'] or []] for r in rows if r.get('sung')]
-    sung, words, E = align(song, rows)
+    sung, words, E = align(song, rows, a.margin)
     chosen = 0
     for r in sung:
         if a.suggest or not r['phrases']:
@@ -405,7 +420,7 @@ def main():
     took = {}
     for r in sung:
         for text, s, e in r['phrases']:
-            took.setdefault(re.sub(r'\W+', ' ', text).strip().lower(), []).append((e - s, s))
+            took.setdefault(re.sub(r'[,.;:?!…]', '', text).strip().lower(), []).append((e - s, s))
     odd = [(text, d, s, np.median([x[0] for x in ds])) for text, ds in took.items() if len(ds) > 2 for d, s in ds
            if d > 1.6 * np.median([x[0] for x in ds]) and d - np.median([x[0] for x in ds]) > 1]
     if odd:
