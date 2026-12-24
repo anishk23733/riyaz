@@ -275,6 +275,9 @@ def main():
     index.write_text(json.dumps(items, indent=1, ensure_ascii=False) + '\n')
     voiced = sum(c is not None for c in cents) * HOP
     print(f'Added {out.relative_to(ROOT)}  ({seconds / 60:.1f} min, voice heard for {voiced / 60:.1f} min)')
+    if args.film:
+        print(f'Next: write lyrics/{out.name}.lrc, then cut it into phrases: uv run tools/library/align.py {out.name}'
+              '  (docs/adding-a-song.md, step 6)')
 
 
 if __name__ == '__main__':

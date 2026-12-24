@@ -92,11 +92,10 @@ its lyric. It keeps a copy of every song's file from the first time Recordings i
 file can't be fetched. The [LRCLIB](https://lrclib.net) record and shift are a fallback when there
 is no file.
 
-**To fix what's on screen, edit the stamps in `lyrics/<folder>.lrc`**; they are on the recording's
-own clock. A stamp with no words ends the line before it. Changing these files needs no `sw.js`
-bump. Check each line, not just the first few: compare where its words are heard in `voice.m4a`
-(word timestamps from `mlx-whisper`, or forced alignment) with its stamp, and look for singing that
-has no line. Repeated refrains are easy to miss.
+**To fix what's on screen, edit `lyrics/<folder>.lrc`**; its stamps are on the recording's own clock. A stamp
+with no words ends the line before it. Changing these files needs no `sw.js` bump. Rough stamps are enough
+at first, as the phrase step below works out the exact times, but every line that is sung has to be there, in
+order and in the words that are sung. Look for singing that has no line: repeated refrains are easy to miss.
 
 ### Who sings
 
@@ -115,33 +114,42 @@ check every line with `uv run tools/library/voices.py <folder>`, which scores th
 pitch alone does not (male film singers often sing as high as the female part). Where both scores are
 low or close, listen.
 
-### Half-lines for Practice
+### Phrases for Practice (do this for every song)
 
-Practice (Recordings → Practice) plays each lyric line as one phrase, from the breath nearest its
-stamp to the next line's, and never splits a line by itself: which words fall either side of a
-breath can't be told from the audio. A line with a comma or a natural half (*Kaahe khafa aise, |
-chulbul se bulbul?*) needs that point marked by hand: put `<m:ss.xx>` where the second half starts,
-the moment its first word begins (the time below is only an example).
+Practice and Notes go through a song in short phrases: two or three words each, cut where the singing
+makes it natural. Each must start on its first consonant and end after its last sound, so they are timed
+by a model that hears consonants and vowels, not by ear. Once the lines, singers and meanings are in:
 
-```
-[01:46.72]काहे ख़फ़ा ऐसे, <01:49.30>चुलबुल से बुलबुल?	Little songbird, why are you cross with Chulbul?
+```sh
+uv run tools/library/align.py <folder>            # needs ffmpeg and node; the first run fetches a 1.2 GB model
 ```
 
-Take the time from word timestamps (`mlx-whisper` with `word_timestamps=True`), then move it to
-the dip in the voice's `level` in `pitch.json` nearest the word's start. Whisper's times are rough:
-after a held note it often starts the next word up to 1.5 s early (it stretches the word over the
-note), and it drops repeated phrases, so for those use the dip near the half's share of the line.
-The app's own cut finds the quietest moment within 0.4 s of the mark, and starts each phrase 0.12 s
-early, so a mark close to the word is enough. A lone word either side ("Oh,", "Yaara,") isn't worth
-its own phrase: leave it unmarked. Mark every line that has a comma. Mark a line longer than about 6 s where
-the singer breathes between 30% and 80% of the way through: at a natural half, or before an ending
-held and ornamented on its own (*Ye kaali raat jakad | loon*, *…tumse | na jaane kyoon*). Check the
-word after the breath really starts there (within about 0.4 s): a dip inside a word is a consonant.
-A line sung in one breath stays whole. Repeated lines need their own marks, split at the same word. Wordless singing (an aalap) needs nothing:
-it is cut at breaths and at the notes the singer rests on, and listed as aalap.
+It lines the words up with `voice.m4a`, suggests the cuts and rewrites `lyrics/<folder>.lrc`, every phrase
+between its own start and end, and each line's stamp on its first phrase:
 
-The line stamps matter as much: a stamp more than about half a second off makes Practice start the
-line in the wrong place, so check each one against a dip in `level`, not only by ear.
+```
+[00:17.63]{M} <00:17.63>जो तू ना था,<00:22.31> <00:22.31>करते थे हम<00:27.00> <00:27.04>बातें तेरी<00:31.80> …
+```
+
+The app plays those times exactly. Then, line by line:
+
+1. **Read the cuts.** It aims for two or three words and favours held notes, rests and commas (*karte the
+   hum*, the *hum* pulled for 3 s, | *baatein teri* | *yaadon se*), but it doesn't know what the words mean. A
+   phrase should make sense alone: keep *se, ka, ke, mein, hai, tha* with the word before, *na, jo, teri,
+   ye* usually with the word after, and a held note with the phrase it ends. Four short words are fine
+   (*dil hi na maane*). Repeated lines are cut the same way unless they're sung differently.
+2. **Move one** by typing the line again with `|` where you want the cuts (the old times can stay or go) and
+   running it again. It keeps the cuts of every other line and works the times out afresh.
+   `--show` prints how long each word is held, to help choose.
+3. **Check the first words.** `--check` prints what the model hears inside each phrase with no lyrics to
+   go by. Each should open with its first word's consonant, and none should end with the next one's. It also
+   lists words it isn't sure of and stamps that were far off: look at each. Usual causes are words
+   that aren't what is sung, a repeat the lyrics leave out, a line in the wrong place, or two singers at once.
+   Fix the words or the stamp (within a few seconds is enough) and run it again.
+4. Listen to those, and to the first few phrases, in Practice.
+
+Wordless singing (an aalap) needs nothing: it is cut at breaths and at the notes the singer rests on, and
+listed as aalap. A line with no exact times still works, as one phrase from the breath nearest its stamp.
 
 ### The fallback record
 
@@ -189,9 +197,8 @@ can't be made that narrow). Dismiss the Install card first: it covers the contro
 - Tapping a line jumps to it; **Loop line** goes round it; the notes on the graph make sense from
   that Sa (nonsense there often means the Sa is wrong).
 - The pads show only the notes in use, plus Sa, which is always there.
-- **Practice**: each phrase starts just before its first word and ends after its last; marked
-  half-lines split where marked, with the right words on each half; the aalap is in pieces of a few
-  seconds.
+- **Practice**: phrases are two or three words, each starts on its first consonant and ends after its last
+  sound, with nothing of the next; the aalap is in pieces of a few seconds.
 
 ## 8. Publish
 
@@ -229,6 +236,6 @@ without one if no folder is given), which separates the saved `audio` again. The
 
 `uv run tools/library/add.py --retrack library/<folder>` rebuilds `pitch.json` from the saved voice.
 
-`pitch.json` also holds the voice's loudness (`level`), which Practice uses to tell a breath from a
-consonant. `add.py` writes it; `python3 tools/library/level.py [library/<folder>]` adds it to songs
+`pitch.json` also holds the voice's loudness (`level`), which Practice uses to find the breaths in singing
+that has no exact times. `add.py` writes it; `python3 tools/library/level.py [library/<folder>]` adds it to songs
 that don't have it, without tracking the pitch again.
