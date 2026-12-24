@@ -5,8 +5,9 @@
 """Cut a song's lyrics into short phrases that start on their first consonant and end after their last sound.
 
   uv run tools/library/align.py <song>            time lyrics/<song>.lrc against its voice track and rewrite it
+                                                  (lines that have exact times already are left alone)
   uv run tools/library/align.py <song> --show     only print every word: when it starts, how long it is held
-  uv run tools/library/align.py <song> --suggest  choose the cuts again for every line
+  uv run tools/library/align.py <song> --suggest  choose the cuts and times again for every line
   uv run tools/library/align.py <song> --check    listen to the file as it stands and list what looks wrong
 
 The words are lined up with library/film/<song>/voice.m4a by a model that hears consonants and vowels
@@ -243,7 +244,7 @@ def align(song, rows, margin=MARGIN):
     roman = iter(romanize([w for r in sung for w in r['text'].split()]))
     tokens, first, last, where, stamp = [], [], [], [], []
     timed = [r for r in rows if 't' in r]
-    ends = {id(a) for a, b in zip(timed, timed[1:]) if not b['text']}  # lines whose end is stamped
+    ends = {id(a) for a, b in zip(timed, timed[1:]) if not b['sung']}  # lines whose end is stamped
     words = []
     for r in sung:
         lo = max(0, int((r['t'] - margin) / HOP))
@@ -392,7 +393,12 @@ def main():
         if a.suggest or not r['phrases']:
             r['phrases'] = suggest(r, sung)
             chosen += 1
+        elif all(e is not None for _, _, e in r['phrases']) and not a.check:
+            continue  # timed already: left as it is
         place(r)
+    for r, n in zip(sung, sung[1:]):  # a line timed afresh may start a little before the one above it ended
+        text, s, e = r['phrases'][-1]
+        r['phrases'][-1] = (text, s, min(e, n['t']) if n['t'] > s else e)
     if a.show or a.check:
         for r, t, w0 in zip(sung, old, was):
             print(f"\n[{clock(r['t'])}] {' | '.join(p[0] for p in r['phrases'])}" + (f'   (stamp was {t - r["t"]:+.1f} s off)' if abs(t - r['t']) > 0.7 else ''))
