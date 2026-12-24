@@ -244,7 +244,7 @@ def align(song, rows, margin=MARGIN):
     roman = iter(romanize([w for r in sung for w in r['text'].split()]))
     tokens, first, last, where, stamp = [], [], [], [], []
     timed = [r for r in rows if 't' in r]
-    ends = {id(a) for a, b in zip(timed, timed[1:]) if not b['sung']}  # lines whose end is stamped
+    ends = {id(a): b for a, b in zip(timed, timed[1:]) if not b['sung']}  # lines whose end is stamped
     words = []
     for r in sung:
         lo = max(0, int((r['t'] - margin) / HOP))
@@ -281,7 +281,7 @@ def align(song, rows, margin=MARGIN):
         vowels = [s for s, c in zip(w['spans'], w['say']) if c in 'aeiou'] or w['spans']
         w['vowel'] = vowels[-1][0] * HOP
         w['last'] = w['spans'][-1][1] * HOP + 0.02
-    stop = {id([w for w in r['words'] if w['say']][-1]): r['next'] + 0.5 for r in sung if id(r) in ends}
+    stop = {id([w for w in r['words'] if w['say']][-1]): r['next'] + (0 if ends[id(r)]['text'] else 0.5) for r in sung if id(r) in ends}
     for k, w in enumerate(words):
         limit = words[k + 1]['start'] if k + 1 < len(words) else len(x) / SR
         limit = max(w['last'], min(limit, stop.get(id(w), limit)))
