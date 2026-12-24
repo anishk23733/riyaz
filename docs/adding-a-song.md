@@ -137,15 +137,20 @@ The app plays those times exactly. Then, line by line:
    hum*, the *hum* pulled for 3 s, | *baatein teri* | *yaadon se*), but it doesn't know what the words mean. A
    phrase should make sense alone: keep *se, ka, ke, mein, hai, tha* with the word before, *na, jo, teri,
    ye* usually with the word after, and a held note with the phrase it ends. Four short words are fine
-   (*dil hi na maane*). Repeated lines are cut the same way unless they're sung differently.
-2. **Move one** by typing the line again with `|` where you want the cuts (the old times can stay or go) and
-   running it again. It keeps the cuts of every other line and works the times out afresh.
-   `--show` prints how long each word is held, to help choose.
+   (*dil hi na maane*), and so is a quick line kept whole: under about 0.8 s
+   is too short to sing back. Repeated lines are cut the same way unless they're sung differently.
+2. **Move one** by typing the line again with `|` where you want the cuts (one at the end keeps the line whole;
+   the old times can stay or go) and running it again. Only lines with a `|` or no cuts are timed; the rest stay
+   as they are. `--show` prints how long each word is held, to help choose.
 3. **Check the first words.** `--check` prints what the model hears inside each phrase with no lyrics to
    go by. Each should open with its first word's consonant, and none should end with the next one's. It also
    lists words it isn't sure of and stamps that were far off: look at each. Usual causes are words
    that aren't what is sung, a repeat the lyrics leave out, a line in the wrong place, or two singers at once.
-   Fix the words or the stamp (within a few seconds is enough) and run it again.
+   Fix the words or the stamp (within a few seconds is enough) and run it again. Words lost in a long hold, a
+   sargam or an aalap: put a stamp with no words where the line ends, use `--margin 1` if the stamps are good,
+   or give the phrase a time to look near: `sajde mein | <04:30.90>rehne lage`. Phrases it says are *longer than
+   usual* often hide a repeat the lyrics leave out: add the line. Lines sung together by two voices, and
+   backing vocals in a loud chorus, are the least certain: listen to them.
 4. Listen to those, and to the first few phrases, in Practice.
 
 Wordless singing (an aalap) needs nothing: it is cut at breaths and at the notes the singer rests on, and
