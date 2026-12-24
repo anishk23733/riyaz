@@ -143,17 +143,22 @@ const SongView = {
         let [lyric, meaning = ''] = hasMeanings ? m[3].split('\t') : [m[3]], voice = null;
         const tag = hasMeanings && lyric.match(/^\s*\{(MF|M|F|C)\}\s*/);
         if (tag) { voice = tag[1]; lyric = lyric.slice(tag[0].length); }
-        // <m:ss.xx> inside a line marks where a part of it (a half-line) starts, for Practice
-        const bits = lyric.split(/<(\d+):(\d+(?:\.\d+)?)>/), parts = [];
+        // <m:ss.xx> inside a line marks where a part of it starts, for Practice. A line that begins with one
+        // has each phrase between its exact start and end (tools/library/align.py): <start>words<end> <start>…
+        const bits = lyric.split(/<(\d+):(\d+(?:\.\d+)?)>/), parts = [], exact = bits.length > 1 && !bits[0].trim();
+        const time = k => moved(Number(bits[k]) * 60 + Number(bits[k + 1]));
         if (bits[0].trim()) parts.push({ t: null, text: Romanize(bits[0].trim()) });
         for (let k = 1; k + 2 < bits.length + 1; k += 3) {
-          const text = Romanize((bits[k + 2] || '').trim());
-          if (text) parts.push({ t: moved(Number(bits[k]) * 60 + Number(bits[k + 1])), text });
+          const words = (bits[k + 2] || '').trim();
+          let text = Romanize(words);
+          if (parts.length && text !== words) text = text.charAt(0).toLowerCase() + text.slice(1); // mid-line
+          if (text) parts.push({ t: time(k), end: exact && k + 3 < bits.length ? time(k + 3) : null, text });
         }
         return {
           t: moved(Number(m[1]) * 60 + Number(m[2])),
           text: parts.map(p => p.text).join(' '),
-          parts: parts.length > 1 ? parts : null,
+          exact: exact && parts.length > 0 && parts.every(p => p.end > p.t),
+          parts: parts.length > 1 || exact ? parts : null,
           meaning: meaning.trim(),
           voice
         };
@@ -165,7 +170,8 @@ const SongView = {
     stamps.forEach((x, i) => {
       if (!x.text || x.t < -0.5 || x.t >= length - 0.5) return;
       const next = i + 1 < stamps.length ? stamps[i + 1].t : length;
-      out.push({ t: Math.max(0, x.t), end: Math.min(next, x.t + 12, length), text: x.text, parts: x.parts, meaning: x.meaning, voice: x.voice });
+      const end = x.exact ? x.parts[x.parts.length - 1].end : Math.min(next, x.t + 12);
+      out.push({ t: Math.max(0, x.t), end: Math.min(end, length), text: x.text, parts: x.parts, exact: x.exact, meaning: x.meaning, voice: x.voice });
     });
     return out;
   },
@@ -238,8 +244,8 @@ const SongView = {
     const l = this.lines[this.line];
     return !!l && Rec.loop && Rec.a === this.from(l) && Rec.b === this.to(l);
   },
-  from(l) { return Math.max(0, l.t - 0.15); },
-  to(l) { return Math.min(Rec.length, l.end + 0.2); },
+  from(l) { return l.exact ? l.t : Math.max(0, l.t - 0.15); },
+  to(l) { return Math.min(Rec.length, l.exact ? l.end : l.end + 0.2); },
   unloop() {
     if (this.looping) Rec.clearAB();
     this.line = null;

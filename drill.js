@@ -4,11 +4,11 @@
 // =====================================================================
 // Practice: a recording cut into phrases to learn one at a time. Listen to a phrase (slowed down
 // if you like), the recording stops, and it's your turn to sing it back; then again, or the next.
-// Phrases come from the singer's breaths in the pitch data. A lyric line is split at its pauses,
-// and where the line has commas its longest pauses are taken as the commas, so each part gets its
-// own words ("Kaahe khafa aise," / "chulbul se bulbul"). Singing with no words is split the same
-// way, and at its resting notes, and called aalap. Each phrase runs from where the voice starts to where
-// it really stops, however long that is.
+// A song's phrases are two or three words each, cut and timed in its lyrics file by a model that hears
+// the consonants and vowels (tools/library/align.py): they play exactly from there to there. Lines
+// without those times fall back on the singer's breaths in the pitch data, a whole line at a time or
+// at its hand-placed marks. Singing with no words is split at its breaths and resting notes, and
+// called aalap.
 // =====================================================================
 const Drill = {
   on: false,
@@ -20,6 +20,7 @@ const Drill = {
   then: localStorage.getItem('riyaz-drill-then') || 'wait', // wait | again | next
 
   MIN: 0.8,       // phrases shorter than this join their neighbour
+  LOOSE: 1,       // singing left between exactly timed lines (s) that's worth a phrase of its own
   APART: 4,       // singing this far from the line before starts a group of its own
   LONG: 8,        // wordless singing (an aalap) is cut further until no phrase is longer than this
 
@@ -143,10 +144,16 @@ const Drill = {
     if (lines.length) {
       // each line runs from the breath nearest its time stamp to the next line's
       const at = [];
-      lines.forEach((l, i) => { at.push(Math.max(this.cutNear(runs, l.t, 0.7, 0.4), i ? at[i - 1] + 0.3 : 0)); });
+      lines.forEach((l, i) => { at.push(l.exact ? l.t : Math.max(this.cutNear(runs, l.t, 0.7, 0.4), i ? at[i - 1] + 0.3 : 0)); });
       add('', '', this.within(runs, 0, at[0]), null);
       lines.forEach((l, i) => {
         const end = i + 1 < lines.length ? at[i + 1] : length, rs = this.within(runs, at[i], end);
+        if (l.exact) { // timed to the letter: nothing to look for but singing after its last word
+          raw.push({ title: l.text, meaning: l.meaning, exact: l.parts });
+          const extra = this.within(runs, l.end + 0.3, end);
+          if (extra.reduce((a, r) => a + r[1] - r[0], 0) >= this.LOOSE) add('', '', extra, null);
+          return;
+        }
         // half-lines marked in the lyrics file: cut there (at a breath if there's one close by)
         const parts = l.parts && l.parts.map((p, k) => ({ text: p.text, t: k ? this.cutNear(rs, p.t, 0.4, 0.4) : at[i] }));
         add(l.text, l.meaning, rs, parts);
@@ -158,6 +165,15 @@ const Drill = {
     this.chunks = [];
     let wordless = 0;
     for (const g of raw) {
+      if (g.exact) {
+        const group = { title: g.title, meaning: g.meaning, words: true, chunks: [] };
+        for (const p of g.exact) {
+          group.chunks.push(this.chunks.length);
+          this.chunks.push({ start: Math.max(0, p.t), end: Math.min(length, p.end), text: p.text, group: this.groups.length });
+        }
+        this.groups.push(group);
+        continue;
+      }
       const voiced = g.runs.reduce((a, r) => a + r[1] - r[0], 0);
       if (voiced < 0.5) continue; // a stray breath or a tracker blip
       const words = /^\(.*\)$|^$/.test(g.title.trim()) ? '' : g.title.trim();

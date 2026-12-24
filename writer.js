@@ -19,10 +19,25 @@ const Writer = {
   get chunk() { return this.lines()[this.line] || null; },
   lineKey(c) { return c.start.toFixed(1); },
   get store() { return Rec.mem.takes || {}; },
-  saved(c = this.chunk) { return c ? this.store[this.lineKey(c)] || [] : []; },
+  // Saved under the time a line starts. If the lines have been cut again since, what was saved for an old
+  // one shows under the line its start now falls in; saving there moves it to that line's own time.
+  keysOf(c) {
+    const own = this.lineKey(c), ls = this.lines(), keys = Object.keys(this.store);
+    if (keys.length && !ls.includes(c)) return [own];
+    const exact = new Set(ls.map(x => this.lineKey(x)));
+    return keys.filter(k => {
+      if (exact.has(k)) return k === own;
+      const t = Number(k) + 0.3; // a start could be a little early
+      let home = ls[0];
+      for (const x of ls) if (x.start <= t) home = x; else break;
+      return home === c;
+    }).sort((a, b) => a - b);
+  },
+  saved(c = this.chunk) { return c ? this.keysOf(c).flatMap(k => this.store[k] || []) : []; },
   setSaved(list, c = this.chunk) {
     const all = { ...this.store };
-    if (list.length) all[this.lineKey(c)] = list; else delete all[this.lineKey(c)];
+    for (const k of this.keysOf(c)) delete all[k];
+    if (list.length) all[this.lineKey(c)] = list;
     Rec.remember({ takes: all });
   },
 
