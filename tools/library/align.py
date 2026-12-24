@@ -11,7 +11,7 @@
 
 The words are lined up with library/film/<song>/voice.m4a by a model that hears consonants and vowels
 (MMS_FA, 1.2 GB, fetched on first use), so the line stamps only have to be within a few seconds.
-"|" in a line says where to cut it:
+"|" in a line says where to cut it (one at the end keeps the line whole):
 
   [00:17.85] Jo tu na tha, | karte the hum | baatein teri | yaadon se<tab>meaning
 
@@ -266,13 +266,16 @@ def align(song, rows):
         vowels = [s for s, c in zip(w['spans'], w['say']) if c in 'aeiou'] or w['spans']
         w['vowel'] = vowels[-1][0] * HOP
         w['last'] = w['spans'][-1][1] * HOP + 0.02
+    stop = {id([w for w in r['words'] if w['say']][-1]): r['next'] + 0.5 for r in sung if id(r) in ends}
     for k, w in enumerate(words):
         limit = words[k + 1]['start'] if k + 1 < len(words) else len(x) / SR
+        limit = max(w['last'], min(limit, stop.get(id(w), limit)))
         a, b = round(w['start'] * 200), max(round(w['last'] * 200), round(w['start'] * 200) + 1)
         near = L[max(0, a - 200):b + 200]
         w['end'] = max(w['last'], min(limit, fade(L, w['last'], limit, np.percentile(near, 90))))
         w['held'] = w['end'] - w['vowel']
         w['rest'] = limit - w['end']
+        w['next'] = limit
     return sung, words, E
 
 # ---------------------------------------------------------------- where to cut
@@ -285,15 +288,18 @@ BEFORE = {spell(w) for w in '''jo ye yeh wo woh vo koi har ek ik mera meri mere 
  kaise jaise aise bin bina oh o aur jab tab kab ab jis tujhe mujhe main tu tum hum kya is us in un itna jaane phir'''.split()}
 
 
-def suggest(row):
-    """Cut a line into phrases of two or three words, at held notes and rests where the singing has them."""
-    ws = row['words']
+def suggest(row, sung):
+    """Cut a line into phrases of two or three words, at held notes and rests where the singing has them.
+    A line that comes back is cut the same way every time, going by all its times together."""
+    same = [r['words'] for r in sung if r['text'] == row['text']]
+    ws = [{**w, 'held': np.mean([x[k].get('held', 0) for x in same]), 'rest': np.mean([x[k].get('rest', 0) for x in same]),
+           'dur': np.mean([x[k].get('next', 0) - x[k].get('start', 0) for x in same])} for k, w in enumerate(row['words'])]
     n = len(ws)
     size = {1: 1.6, 2: 0, 3: 0, 4: 0.7, 5: 2.2}
 
     def seam(i):  # the cost of cutting between word i - 1 and word i
         a, b = ws[i - 1], ws[i]
-        c = 0.9 - 1.6 * min(a.get('held', 0), 1.2) - 1.5 * min(a.get('rest', 0), 0.6)
+        c = 0.9 - 1.6 * min(a['held'], 1.2) - 1.5 * min(a['rest'], 0.6)
         if re.search(r'[,;.?!…]$', a['text']):
             c -= 2.5
         if b['say'] in AFTER:
@@ -309,10 +315,11 @@ def suggest(row):
         for i in range(max(0, j - 7), j):
             k = j - i
             c = best[i][0] + size.get(k, 2.2 + 1.8 * (k - 5)) + (seam(i) if i else 0)
-            sung = [w for w in ws[i:j] if w['say']]
-            if sung and sung[-1]['end'] - sung[0]['start'] < 1:  # over before it can be sung back
+            if k > 3 and sum(len(re.findall('[aeiou]+', w['say'])) for w in ws[i:j]) > 6:  # four long words
+                c += 1.2
+            if sum(w['dur'] for w in ws[i:j]) < 1:  # over before it can be sung back
                 c += 1
-            if k == 1 and ws[i].get('held', 0) > 1.2:
+            if k == 1 and ws[i]['held'] > 1.2:
                 c -= 0.8
             if best[j] is None or c < best[j][0]:
                 best[j] = (c, i)
@@ -368,7 +375,7 @@ def main():
     chosen = 0
     for r in sung:
         if a.suggest or not r['phrases']:
-            r['phrases'] = suggest(r)
+            r['phrases'] = suggest(r, sung)
             chosen += 1
         place(r)
     if a.show or a.check:
@@ -394,6 +401,19 @@ def main():
         write(path, rows)
         n = sum(len(r['phrases']) for r in sung)
         print(f'{path.relative_to(ROOT)}: {len(sung)} lines, {n} phrases' + (f' ({chosen} lines cut by suggestion: read them)' if chosen else ''))
+    # a phrase that takes much longer than it does elsewhere usually hides a repeat the lyrics leave out
+    took = {}
+    for r in sung:
+        for text, s, e in r['phrases']:
+            took.setdefault(re.sub(r'\W+', ' ', text).strip().lower(), []).append((e - s, s))
+    odd = [(text, d, s, np.median([x[0] for x in ds])) for text, ds in took.items() if len(ds) > 2 for d, s in ds
+           if d > 1.6 * np.median([x[0] for x in ds]) and d - np.median([x[0] for x in ds]) > 1]
+    if odd:
+        print('\nLonger than usual (held longer, or is a line missing after it?): ' +
+              ', '.join(f'{text} {clock(s)} ({d:.1f} s, usually {m:.1f})' for text, d, s, m in sorted(odd, key=lambda o: o[2])))
+    far = [(r, t - r['t']) for r, t in zip(sung, old) if abs(t - r['t']) > 1.5]
+    if far:
+        print('\nStamps that were far off: ' + ', '.join(f"{r['text'][:24]} {clock(r['t'])} ({d:+.1f} s)" for r, d in far))
     doubt = [w for w in words if w['sure'] < 0.15]
     if doubt:
         print(f'\nNot sure of {len(doubt)} of {len(words)} words: ' + ', '.join(f"{w['text']} {clock(w['start'])}" for w in doubt))
