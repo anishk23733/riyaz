@@ -584,7 +584,9 @@ const Rec = {
     Awake.set(!a.paused);
     const label = a.paused ? 'Play' : 'Pause';
     if ($('recPlay').textContent !== label) $('recPlay').textContent = label;
-    const info = `${this.time(this.now)} / ${this.time(this.length)}` + (this.loops ? ` · loop ${this.loops + 1}` : '');
+    // upright the count takes the length's place, so the row never grows onto a second one
+    const loops = this.loops ? ` · loop ${this.loops + 1}` : '', length = loops && SongView.on ? '' : ` / ${this.time(this.length)}`;
+    const info = this.time(this.now) + length + loops;
     if ($('recInfo').textContent !== info) $('recInfo').textContent = info;
     this.harmFrame();
     Writer.frame();

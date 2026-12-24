@@ -1413,8 +1413,9 @@ body.rows .pad.split .half .tag { display: none; }
 #track.tiny .pad .tag { display: none; }
 body.rows:has(.navbar:not(.np):not(.sing)) #stage { margin-bottom: calc(12px + env(safe-area-inset-bottom)); }
 /* upright song page: the controls wrap onto a second row instead of scrolling out of sight */
-.rec.song .rec-controls { flex-wrap: wrap; justify-content: center; overflow: visible; row-gap: 6px; }
-.rec.song .rec-controls .sn-btn { height: 32px; border-radius: 16px; }
+.rec.song .rec-controls { flex-wrap: wrap; justify-content: center; overflow: visible; gap: 6px 4px; }
+.rec.song .rec-controls .sn-btn { height: 32px; border-radius: 16px; padding: 0 9px; } /* narrow, so all five and the time fit one row on a phone */
+.rec.song .rec-controls .rec-play { min-width: 60px; }
 
 /* sideways on a phone, Practice: a little more room for its column and narrower buttons, so + stays on screen */
 @media (orientation: landscape) and (max-height: 500px) {
