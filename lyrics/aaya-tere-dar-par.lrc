@@ -1,10 +1,10 @@
 [00:37.36]{M} <00:37.36>Jo Bandishein Thi<00:39.44> <00:39.44>Zamane Ki Tod<00:42.02> <00:42.02>Aaya Hoon<00:45.33>	I broke free of the world's restraints to come here.
 [00:45.33] <00:45.33>Main Tere Waste<00:49.07> <00:49.07>Duniyaa Ko Chhod<00:52.20> <00:52.20>Aaya Hoon<00:56.66>	For you, I left the world behind.
 [00:56.66] <00:56.66>Aaya Tere<00:58.94> <00:58.94>Dar Par Deewana<01:01.95>	A love-struck man has come to your door.
-[01:01.95] <01:01.95>Aaya Tere<01:03.77> <01:03.77>Dar Par Deewana...<01:06.67>	A love-struck man has come to your door…
-[01:06.67] <01:06.67>Aaya Hoon Aaya<01:09.14>	I've come at last.
-[01:09.14] <01:09.14>Aaya Tera Deewana<01:11.37>	Your devoted lover has arrived.
-[01:11.37] <01:11.37>Aaya Tere<01:13.08> <01:13.08>Dar Par Deewana<01:15.71>	A love-struck man has come to your door.
+[01:01.95] <01:01.95>Aaya Tere<01:03.77> <01:03.77>Dar Par Deewana...<01:06.46>	A love-struck man has come to your door…
+[01:06.46] <01:06.46>Aaya Hoon Aaya<01:09.14>	I've come at last.
+[01:09.14] <01:09.14>Aaya Tera Deewana<01:11.16>	Your devoted lover has arrived.
+[01:11.16] <01:11.16>Aaya Tere<01:13.08> <01:13.08>Dar Par Deewana<01:15.71>	A love-struck man has come to your door.
 [01:15.71] <01:15.71>Aaya Tere<01:17.79> <01:17.79>Dar Par Deewana...<01:20.85>	A love-struck man has come to your door…
 [01:20.91] <01:20.91>Tera Deewaanaa<01:22.11>	Your devoted lover.
 [01:22.11] <01:22.11>Tera Deewaanaa...<01:23.30>	Your devoted lover…
@@ -17,8 +17,8 @@
 [01:41.09] <01:41.09>Teraa Deewana<01:43.01>	Your devoted lover.
 [01:43.01] <01:43.01>Tera Deewaanaa<01:44.18>	Your devoted lover.
 [01:44.18] <01:44.18>Tera Deewaanaa...<01:45.36>	Your devoted lover…
-[01:45.36] <01:45.36>Tera Deewaanaa<01:47.51>	Your devoted lover.
-[01:47.51] <01:47.51>Aaya Tere<01:49.15> <01:49.15>Dar Par Deewana<01:51.76>	A love-struck man has come to your door.
+[01:45.36] <01:45.36>Tera Deewaanaa<01:47.21>	Your devoted lover.
+[01:47.21] <01:47.21>Aaya Tere<01:49.15> <01:49.15>Dar Par Deewana<01:51.76>	A love-struck man has come to your door.
 [01:51.76] <01:51.76>Aaya Tere<01:53.77> <01:53.77>Dar Par Deewana...<01:56.23>	A love-struck man has come to your door…
 [01:56.23] <01:56.23>Ye Hai Tera Hi<01:57.52> <01:57.52>Saudayi<01:58.54>	He is utterly taken with you.
 [01:58.54] <01:58.54>Ye Hai Teraa Hi<01:59.80> <01:59.80>Shahdayi<02:00.76>	His devotion is all for you.
@@ -33,12 +33,12 @@
 [02:39.30] <02:39.30>Tera Jalwa Jo Paoon<02:41.56>	If I could see your radiance…
 [02:41.56] <02:41.56>Main Har Gham<02:42.68> <02:42.68>Bhool Jaoon<02:44.23>	…I'd forget every sorrow.
 [02:44.28] <02:44.28>Yeh Aansoo Jo<02:45.35> <02:45.35>Hai Bahtey<02:46.54>	These tears running down my face…
-[02:46.54] <02:46.54>Bas Itna Hai<02:47.76> <02:47.76>Ye Kahtey<02:48.76>	…have just this much to say.
+[02:46.54] <02:46.54>Bas Itna Hai Ye Kahtey<02:48.76>	…have just this much to say.
 [02:48.95] <02:48.95>Kahaan Tu Aur Kahaan<02:50.50> <02:50.50>Main Paraayaa Hoon<02:52.36> <02:52.36>Yahan Main<02:54.40>	How far apart we are. I'm an outsider here.
 [02:54.40]
 [03:02.51] <03:02.51>Karam Itnaa<03:04.22> <03:04.22>Agar Ho<03:09.07>	If only I were granted this kindness…
 [03:09.07] <03:09.07>Ki Mujh Par<03:10.62> <03:10.62>Ik Nazar Ho<03:15.05>	…just one glance from you.
-[03:15.05] <03:15.05>Karam Itnaa<03:16.18> <03:16.18>Agar Ho<03:17.21>	If only I were granted this kindness…
+[03:15.05] <03:15.05>Karam Itnaa Agar Ho<03:17.21>	If only I were granted this kindness…
 [03:17.21] <03:17.21>Ki Mujh Par<03:18.06> <03:18.06>Ik Nazar Ho<03:19.64>	…just one glance from you.
 [03:19.64] <03:19.64>Jaan-O-Dil Waar Doon Main<03:22.21>	I'd offer up my heart and soul.
 [03:22.21] <03:22.21>Zindagi Haar Doon Main<03:24.47>	I'd stake my whole life.
@@ -60,9 +60,9 @@
 [04:24.14]
 [04:25.29] <04:25.29>Deewana Tera<04:27.23>	Yours in love.
 [04:27.23] <04:27.23>Deewana Tera...<04:29.23>	Yours in love…
-[04:29.23] <04:29.23>Deewana Tera<04:31.74>	Yours in love.
-[04:31.74] <04:31.74>Aaya Tere Dar Par Deewana,<04:33.38> <04:33.38>Deewanaa, Deewana<04:35.51>	At your door stands a man utterly mad with love.
-[04:35.51] <04:35.51>Aayaa Kis<04:37.10> <04:37.10>Mod Pe Afsana<04:39.41>	What turn has this tale taken?
+[04:29.23] <04:29.23>Deewana Tera<04:31.50>	Yours in love.
+[04:31.50] <04:31.50>Aaya Tere Dar Par Deewana,<04:33.38> <04:33.38>Deewanaa, Deewana<04:35.29>	At your door stands a man utterly mad with love.
+[04:35.29] <04:35.29>Aayaa Kis<04:37.10> <04:37.10>Mod Pe Afsana<04:39.41>	What turn has this tale taken?
 [04:39.41] <04:39.41>Aayaa Kis<04:41.26> <04:41.26>Mod Pe Afsana...<04:43.70>	What turn has this tale taken?
 [04:43.70] <04:43.70>Aayaa Kis<04:45.25> <04:45.25>Mod Pe Afsana<04:47.63>	What turn has this tale taken?
 [04:47.63] <04:47.63>Aayaa Kis<04:49.04> <04:49.04>Mod Pe Afsana...<04:51.81>	What turn has this tale taken?
@@ -71,7 +71,7 @@
 [05:01.30]
 [05:31.39] <05:31.39>Yeh Sitam Ka<05:33.71> <05:33.71>Riwaj Kyun Hai<05:39.76>	Why is cruelty a custom?
 [05:39.76] <05:39.76>Jaisa Hai<05:40.81> <05:40.81>Ye Samaaj<05:43.81> <05:43.81>Kyun Hai<05:46.61>	Why is society this way?
-[05:46.61] <05:46.61>Yeh Duniya Ki<05:47.72> <05:47.72>Hai Rasmein<05:48.63>	These are the world's conventions.
+[05:46.61] <05:46.61>Yeh Duniya Ki Hai Rasmein<05:48.63>	These are the world's conventions.
 [05:48.63] <05:48.63>Main Hoon Ab Inke Bas Mein<05:50.38>	And now they have me in their grip.
 [05:50.38] <05:50.38>Yeh Jo Duniyaa<05:51.42> <05:51.42>Ki Hai Rasmein<05:52.44>	These customs the world insists on…
 [05:52.44] <05:52.44>Main Hoon Ab Inke Hi Bas Mein<05:54.79>	…have me at their mercy.
@@ -81,8 +81,8 @@
 [06:01.00] <06:01.00>Mohabbat Jurm Hai Kyun<06:03.38>	Why should love be a crime?
 [06:03.38] <06:03.38>Koi Rotaa Hai Kyun<06:05.66>	Why must anyone weep?
 [06:05.66] <06:05.66>Aisaa Hotaa Hai Kyun<06:07.54>	Why does this happen?
-[06:07.54] <06:07.54>Kyun Dil Se Hai<06:08.86> <06:08.86>Har Ek Anjana<06:11.95>	Why is everyone so distant at heart?
-[06:11.95] <06:11.95>Aayaa Kis<06:13.44> <06:13.44>Mod Pe Afsaanaa<06:15.73>	What turn has this tale taken?
+[06:07.54] <06:07.54>Kyun Dil Se Hai<06:08.86> <06:08.86>Har Ek Anjana<06:11.74>	Why is everyone so distant at heart?
+[06:11.74] <06:11.74>Aayaa Kis<06:13.44> <06:13.44>Mod Pe Afsaanaa<06:15.73>	What turn has this tale taken?
 [06:15.73] <06:15.73>Aayaa Kis<06:17.50> <06:17.50>Mod Pe Afsaanaa...<06:19.57>	What turn has this tale taken?
 [06:19.57] <06:19.57>Yeh Kis Maahol<06:20.84> <06:20.84>Mein Ham Hain<06:21.70>	What kind of world are we in?
 [06:21.70] <06:21.70>Khushi Ke Bhes<06:22.90> <06:22.90>Mein Gham Hain<06:23.86>	Grief wears the face of happiness.
@@ -106,9 +106,9 @@
 [07:17.92] <07:17.92>Afsana Mera<07:19.94>	My own story.
 [07:19.94] <07:19.94>Afsana Mera...<07:21.93>	My own story…
 [07:21.93] <07:21.93>Afsana Mera<07:23.90>	My own story.
-[07:23.90] <07:23.90>Afsana Mera...<07:26.28>	My own story…
-[07:26.28] <07:26.28>Aaya Kis Mod Pe Afsana,<07:27.89> <07:27.89>Afsanaa, Afsana<07:30.07>	What turn has this tale of mine taken?
-[07:30.07] <07:30.07>Aayaa Kis<07:31.53> <07:31.53>Mod Pe Afsaanaa<07:34.07>	What turn has this tale taken?
+[07:23.90] <07:23.90>Afsana Mera...<07:26.17>	My own story…
+[07:26.17] <07:26.17>Aaya Kis Mod Pe Afsana,<07:27.89> <07:27.89>Afsanaa, Afsana<07:29.80>	What turn has this tale of mine taken?
+[07:29.80] <07:29.80>Aayaa Kis<07:31.53> <07:31.53>Mod Pe Afsaanaa<07:34.07>	What turn has this tale taken?
 [07:34.07] <07:34.07>Aayaa Kis<07:35.17> <07:35.17>Mod Pe Afsaanaa...<07:37.76>	What turn has this tale taken?
 [07:37.76] <07:37.76>Aayaa Kis<07:39.09> <07:39.09>Mod Pe Afsaanaa<07:41.65>	What turn has this tale taken?
 [07:41.65] <07:41.65>Aayaa Kis<07:43.45> <07:43.45>Mod Pe Afsaanaa...<07:47.68>	What turn has this tale taken?

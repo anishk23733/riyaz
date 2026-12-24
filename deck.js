@@ -56,7 +56,15 @@ class Deck extends EventTarget {
   set muted(on) {
     this.quiet = on;
     this.el.muted = on;
-    if (this.out) this.out.gain.value = on ? 0 : 1;
+    if (this.out) this.gate(!on);
+  }
+  // Open or shut what is heard, from a moment on. The shifter holds a tenth of a second of sound: left open
+  // when a phrase stops, that tail lets the start of the next word through.
+  gate(open, from = this.ctx.currentTime) {
+    const g = this.out.gain, now = this.ctx.currentTime;
+    g.cancelScheduledValues(0);
+    if (from > now) g.setValueAtTime(0, now);
+    g.setTargetAtTime(open && !this.quiet ? 1 : 0, Math.max(now, from), 0.004);
   }
 
   get changed() { return !!this.shift || this.rate !== 1; }
@@ -135,6 +143,7 @@ class Deck extends EventTarget {
 
   pause() {
     this.halt();
+    if (this.out) this.gate(false);
     this.wanted = false;
     this.el.pause();
   }
@@ -200,6 +209,7 @@ class Deck extends EventTarget {
     this.from = this.at;
     this.since = this.ctx.currentTime + 0.05;
     this.running = true;
+    this.gate(true, this.since + this.lag / this.rate - 0.03); // not before the new sound is through the shifter
     this.queue(job, k, first);
   }
 

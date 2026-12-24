@@ -234,11 +234,66 @@ def fade(L, last, limit, loud):
     return (b - quiet) / 200 + min(0.05, quiet / 200)
 
 
+def seam(F, L, t):
+    """How much of a break the voice has where a phrase would start: how far the loudness dips (dB), and how
+    sharply the sound changes. Between two vowels, or a vowel and an m or n, there may be none."""
+    k = round((t + LEAD) * 200)
+    a, b = max(6, k - 16), min(len(L) - 6, k + 10)
+    if b - a < 10:
+        return 20.0, 20.0
+    low = a + int(L[a:b].argmin())
+    dip = min(np.percentile(L[max(0, low - 50):low + 1], 85), np.percentile(L[low:low + 50], 85)) - L[low]
+    new = max(np.abs(F[i:i + 6].mean(0) - F[i - 6:i].mean(0)).mean() for i in range(max(6, k - 14), min(len(F) - 6, k + 8)))
+    return float(dip), float(new)
+
+
+def runs_on(F, L, t):
+    """0 where the voice breaks between two words, 1 where one runs straight into the next."""
+    dip, new = seam(F, L, t)
+    return float(np.clip((5.5 - dip) / 4, 0, 1) * np.clip((11 - new) / 4, 0, 1))
+
+
+def settle(p, w, F, L):
+    """A better start for w, the word after p, or None. The model hears consonants; a word that opens with a
+    vowel, an h or a y it can place anywhere along a held note. So: after a rest, a word starts where the voice
+    comes back, and otherwise it starts at the break in the voice, if there is a clear one near."""
+    k = round((w['start'] + LEAD) * 200)
+    a = max(round(p['last'] * 200), k - 140)
+    if k - a > 60:
+        quiet = L[a:k] < np.percentile(L[k:k + 200], 80) - 17
+        if quiet.any():
+            end = len(quiet) - 1 - int(quiet[::-1].argmax())
+            n = 0
+            while n <= end and quiet[end - n]:
+                n += 1
+            if n >= 40 and 20 < len(quiet) - 1 - end <= 100:
+                return (a + end) / 200 - LEAD
+    if w['say'][0] not in 'aeiouhywv' or runs_on(F, L, w['start']) < 0.35:
+        return None
+    firm = [s[0] * HOP for s, c in zip(w['spans'], w['say']) if c not in "aeiouhywv'"]
+    before = [s[1] * HOP for s, c in zip(p['spans'], p['say']) if c not in 'aeiou']
+    lo = before[-1] + 0.12 if before else p['start'] + 0.2
+    hi = (firm[0] if firm else min(w['last'], w['start'] + 1.5)) - 0.13  # short of the closure of its own first consonant
+    best = None
+    for t in np.arange(lo, hi, 0.02):
+        dip, new = seam(F, L, t - LEAD)
+        c = min(dip, 15) + 0.5 * new - 3 * abs(t - w['start'])
+        if best is None or c > best[0]:
+            best = (c, t, dip, new)
+    if best and best[2] >= 7 and best[3] >= 2.5 and best[2] > seam(F, L, w['start'])[0] + 4:
+        k = round(best[1] * 200)
+        t = (k - 16 + int(L[k - 16:k + 10].argmin())) / 200
+        if lo - 0.04 < t < hi + 0.02:
+            return t
+    return None
+
+
 def align(song, rows, margin=MARGIN):
     folder = ROOT / 'library' / 'film' / song
     x = sound(folder / 'voice.m4a')
     E = hear(song, x)
     F, L = shape(x)
+    even = np.convolve(L, np.ones(3) / 3, 'same')
     T = len(E)
     sung = [r for r in rows if r.get('sung')]
     roman = iter(romanize([w for r in sung for w in r['text'].split()]))
@@ -281,6 +336,11 @@ def align(song, rows, margin=MARGIN):
         vowels = [s for s, c in zip(w['spans'], w['say']) if c in 'aeiou'] or w['spans']
         w['vowel'] = vowels[-1][0] * HOP
         w['last'] = w['spans'][-1][1] * HOP + 0.02
+    for p, w in zip(words, words[1:]):
+        t = settle(p, w, F, even)
+        if t is not None:
+            w['start'] = t
+        w['on'] = runs_on(F, even, w['start'])
     stop = {id([w for w in r['words'] if w['say']][-1]): r['next'] + (0 if ends[id(r)]['text'] else 0.5) for r in sung if id(r) in ends}
     for k, w in enumerate(words):
         limit = words[k + 1]['start'] if k + 1 < len(words) else len(x) / SR
@@ -293,34 +353,40 @@ def align(song, rows, margin=MARGIN):
         w['next'] = limit
     return sung, words, E
 
+CALLS = {spell(w) for w in 'haay haaye haye hai hay oh ho o aa hmm hm'.split()}  # sung on the end of the note before
+
 # ---------------------------------------------------------------- where to cut
 
 # words that belong to the one before them ("yaadon se", "karte the"), and to the one after ("na aaye", "teri baat")
 AFTER = set('''se sey ka ke ki ko ne me mein men par pe pay hai hain he hun hoon hoo ho tha the thi thay hi bhi to toh ga gi ge
- re wala vala wali vali kar da de di nu nun ve vich lagi laga lage gaya gayi gaye gya rahe raha rahi liye tak ja jaa'''.split())
+ re wala vala wali vali kar da de di nu nun ve vich lagi laga lage gaya gayi gaye gae gya hua hui hue hueen rahe raha rahi liye tak ja jaa'''.split())
 AFTER = {spell(w) for w in AFTER}
 BEFORE = {spell(w) for w in '''jo ye yeh wo woh vo koi har ek ik mera meri mere tera teri tere apna apni apne na naa nahi nahin kyun kyon
- kaise jaise aise bin bina oh o aur jab tab kab ab jis tujhe mujhe main tu tum hum kya is us in un itna jaane phir'''.split()}
+ kaise jaise aise bin bina oh o aur jab tab kab ab jis tujhe mujhe main tu tum hum ham kya is us in un itna jaane phir
+ mori more mora tori tore tora tohri tohre tohra'''.split()}
 
 
 def suggest(row, sung):
-    """Cut a line into phrases of two or three words, at held notes and rests where the singing has them.
+    """Cut a line into phrases of two or three words, at held notes and rests where the singing has them, and
+    not where the voice runs straight from one word into the next: cut there, a phrase sounds chopped.
     A line that comes back is cut the same way every time, going by all its times together."""
     same = [r['words'] for r in sung if r['text'] == row['text']]
     ws = [{**w, 'held': np.mean([x[k].get('held', 0) for x in same]), 'rest': np.mean([x[k].get('rest', 0) for x in same]),
-           'dur': np.mean([x[k].get('next', 0) - x[k].get('start', 0) for x in same])} for k, w in enumerate(row['words'])]
+           'on': np.mean([x[k].get('on', 0) for x in same]), 'dur': np.mean([x[k].get('next', 0) - x[k].get('start', 0) for x in same])} for k, w in enumerate(row['words'])]
     n = len(ws)
-    size = {1: 1.6, 2: 0, 3: 0, 4: 0.7, 5: 2.2}
+    size = {1: 1.6, 2: 0, 3: 0, 4: 0.4, 5: 1.4}
 
-    def seam(i):  # the cost of cutting between word i - 1 and word i
+    def cost(i):  # the cost of cutting between word i - 1 and word i
         a, b = ws[i - 1], ws[i]
-        c = 0.9 - 1.6 * min(a['held'], 1.2) - 1.5 * min(a['rest'], 0.6)
+        c = 0.9 - 1.6 * min(a['held'], 1.2) - 1.5 * min(a['rest'], 0.6) + 4.5 * b['on']
         if re.search(r'[,;.?!…]$', a['text']):
-            c -= 2.5
+            c -= 2.5 * (1 - b['on'])
         if b['say'] in AFTER:
             c += 2.5
         if a['say'] in BEFORE:
             c += 1.3
+        if i == n - 1 and b['say'] in CALLS and a['rest'] < 0.3:
+            c += 4
         if not b['say'] or not a['say']:
             c += 9
         return c
@@ -329,12 +395,14 @@ def suggest(row, sung):
     for j in range(1, n + 1):
         for i in range(max(0, j - 7), j):
             k = j - i
-            c = best[i][0] + size.get(k, 2.2 + 1.8 * (k - 5)) + (seam(i) if i else 0)
+            c = best[i][0] + size.get(k, 2.2 + 1.8 * (k - 5)) + (cost(i) if i else 0)
             if k > 3 and sum(len(re.findall('[aeiou]+', w['say'])) for w in ws[i:j]) > 6:  # four long words
                 c += 1.2
             long = sum(w['dur'] for w in ws[i:j])
             if long < 1:  # over before it can be sung back
                 c += 1 if long > 0.75 else 3
+            if k > 1 and long > 4.5:  # too much to hold in one go
+                c += 0.8 * (long - 4.5)
             if k == 1 and ws[i]['held'] > 1.2:
                 c -= 0.8
             if best[j] is None or c < best[j][0]:
@@ -437,6 +505,29 @@ def main():
     if far:
         print('\nStamps that were far off: ' + ', '.join(f"{r['text'][:24]} {clock(r['t'])} ({d:+.1f} s)" for r, d in far))
     doubt = [w for w in words if w['sure'] < 0.15]
+    # a phrase should end where the voice breaks: cut in the middle of a held note it sounds chopped
+    chopped, first = [], {}
+    for r in sung:
+        k = 0
+        for text, s, _ in r['phrases']:
+            w = next((w for w in r['words'][k:] if w['say']), None)
+            if k and w and w.get('on', 0) > 0.6 and abs(w['start'] - s) < 0.1:
+                chopped.append(f"{r['phrases'][[p[1] for p in r['phrases']].index(s) - 1][0]} | {text} {clock(s)}")
+            k += len(text.split())
+        first.setdefault(re.sub(r'[^\w\s|]', '', '|'.join(p[0] for p in r['phrases'])).lower(), []).append(r)
+    if chopped:
+        print(f'\nCut where the voice runs straight on (join the two, or cut a word away): ' + ', '.join(chopped))
+    # a line that comes back keeps its rhythm, so a phrase that comes much sooner or later in one of them is misplaced
+    unlike = []
+    for rs in first.values():
+        if len(rs) > 2:
+            at = np.array([[p[1] - r['phrases'][0][1] for p in r['phrases']] for r in rs])
+            for r, row in zip(rs, at - np.median(at, axis=0)):
+                k = int(np.abs(row).argmax())
+                if abs(row[k]) > 0.35:
+                    unlike.append(f"{r['phrases'][k][0]} {clock(r['phrases'][k][1])} ({row[k]:+.1f} s)")
+    if unlike:
+        print('\nTimed unlike the same line elsewhere (this phrase, or the start of its line, may be off): ' + ', '.join(unlike))
     if doubt:
         print(f'\nNot sure of {len(doubt)} of {len(words)} words: ' + ', '.join(f"{w['text']} {clock(w['start'])}" for w in doubt))
 

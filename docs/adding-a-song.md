@@ -139,6 +139,11 @@ The app plays those times exactly. Then, line by line:
    ye* usually with the word after, and a held note with the phrase it ends. Four short words are fine
    (*dil hi na maane*), and so is a quick line kept whole: under about 0.8 s
    is too short to sing back. Repeated lines are cut the same way unless they're sung differently.
+   **Cut only where the voice breaks.** When one word runs straight into the next (*zindagi apnii-ham tohka*,
+   *ghatiyaan-haay*), cutting there sounds chopped, however well the words divide. Join the two, or cut a word away,
+   where a *k, t, p, b, d, g, ch, j* or *s* shuts the voice: *zindagi apni ham tohka* | *daan dei de*, *tujhe yaad* |
+   *kar liya hai*. A *haay*, *oh* or *aa* on the end of a held note stays with it. A longer phrase, up to about
+   5 s, is better than a chopped one.
 2. **Move one** by typing the line again with `|` where you want the cuts (one at the end keeps the line whole;
    the old times can stay or go) and running it again. Only lines with a `|` or no cuts are timed; the rest stay
    as they are. `--show` prints how long each word is held, to help choose.
@@ -151,7 +156,12 @@ The app plays those times exactly. Then, line by line:
    or give the phrase a time to look near: `sajde mein | <04:30.90>rehne lage`. Phrases it says are *longer than
    usual* often hide a repeat the lyrics leave out: add the line. Lines sung together by two voices, and
    backing vocals in a loud chorus, are the least certain: listen to them.
-4. Listen to those, and to the first few phrases, in Practice.
+4. **Check the ends and the rhythm.** Starting on the right consonant isn't enough: the first recut passed that
+   check and still had bad cuts. `--check` also lists phrases *cut where the voice runs straight on* (fix those as
+   in 1; a few between long phrases are fine) and phrases *timed unlike the same line elsewhere*. A line that comes
+   back keeps its rhythm, so one phrase that comes 0.4 s sooner or later than in its repeats is nearly always
+   misplaced: give it the time the repeats suggest.
+5. Listen to those, and to the first few phrases, in Practice.
 
 Wordless singing (an aalap) needs nothing: it is cut at breaths and at the notes the singer rests on, and
 listed as aalap. A line with no exact times still works, as one phrase from the breath nearest its stamp.
