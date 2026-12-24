@@ -25,8 +25,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && Aw
 
 // =====================================================================
 // Recordings: performances kept in library/ (added with tools/library/add.py), shown as the
-// singer's pitch over the swaras. Drag to move through it, set a start and end, and loop a
-// phrase at any speed.
+// singer's pitch over the swaras. Drag to move through it, and loop a line at any speed.
 // =====================================================================
 const Rec = {
   items: null, item: null, query: '', hop: 0.02, cents: [], maybe: [], an: null, notes: [], phrases: [],
@@ -37,7 +36,10 @@ const Rec = {
   tune: [], hv: null, hseg: null, // the sung notes as harmonium keys, its voice and the note it's on
   mine: null, // your voice sung over it (singover.js), cents above A4 every `hop` seconds, like `cents`
 
-  // What's remembered for each recording: pitch shift, speed, position and highest note.
+  spots: new Map(), // where you left each recording, until the app is closed: opened afresh, a song starts from the top
+
+  // What's remembered for each recording: pitch shift (it fits that singer to your range), star, saved
+  // notes and highest note. The speed and the track are yours, kept from song to song (S.recSpeed, S.recTrack).
   memory() {
     try { return JSON.parse(localStorage.getItem('riyaz-rec') || '{}'); } catch { return {}; }
   },
@@ -73,7 +75,7 @@ const Rec = {
     this.audio.pause();
     this.harmOff();
     Awake.set(false);
-    this.remember({ at: this.audio.currentTime });
+    this.spots.set(this.item.id, this.audio.currentTime);
     cancelAnimationFrame(this.raf);
     this.item = null;
     SongView.sync();
@@ -248,9 +250,10 @@ const Rec = {
     this.harmOff();
     this.tune = this.keysFor();
     SongView.open(item);
-    this.track = 'audio';
-    this.source(m.at || 0, false);
-    this.speed(m.speed || 1);
+    this.track = this.trackFor(item);
+    const at = this.spots.get(item.id) || 0;
+    this.source(at < item.seconds - 1 ? at : 0, false); // left at its end: from the top
+    this.speed(Writer.on ? this.rate : S.recSpeed || 1, false); // Notes may have slowed it for itself
     this.ui();
     this.buildKeys();
     this.drawOverview();
@@ -333,9 +336,10 @@ const Rec = {
     if (this.loop && this.a != null && this.b != null && (this.now < this.a || this.now >= this.b)) this.audio.currentTime = this.a;
     this.play();
   },
-  speed(v) {
+  // `keep`: you chose it, so it stays on for the next songs (Notes slows a song only while it's open).
+  speed(v, keep = true) {
     this.rate = v;
-    this.remember({ speed: v });
+    if (keep) { S.recSpeed = v; save(); Writer.prevRate = null; }
     document.querySelectorAll('[data-speed]').forEach(b => b.classList.toggle('sel', Number(b.dataset.speed) === v));
     $('recSpeedSel').value = String(v);
     this.audio.set(v, this.shift);
@@ -343,7 +347,9 @@ const Rec = {
   // The full recording, the separated voice alone, everything but the voice, that with the voice quieter (the
   // guide, to sing over), or the voice's notes on the harmonium. For the
   // harmonium the recording plays on unheard, so it keeps the time.
-  setTrack(name) {
+  // `keep`: you chose it, so the next songs play it too (Sing borrows a track only while it's on).
+  setTrack(name, keep = true) {
+    if (keep) { S.recTrack = name; save(); SingOver.setTrack = null; }
     if (name === this.track) return;
     const file = this.file;
     this.track = name;
@@ -351,6 +357,11 @@ const Rec = {
     this.harmOff();
     if (this.file !== file) this.source(this.now, !this.audio.paused);
     this.ui();
+  },
+  // The track you last chose, or the nearest this recording has. Your choice stands for the next one.
+  trackFor(item) {
+    const want = S.recTrack || 'audio', has = t => t === 'audio' || t === 'harm' || !!item[t];
+    return [want, ...(want === 'music' ? ['guide'] : [])].find(has) || 'audio';
   },
   get file() { return ['voice', 'music', 'guide'].includes(this.track) ? this.track : 'audio'; },
   source(at, playing) {
@@ -423,22 +434,14 @@ const Rec = {
   // How far what you hear runs behind the player's own clock.
   get lag() { return this.audio.lag; },
 
-  setA() {
-    this.a = this.now;
-    if (this.b != null && this.b <= this.a + 0.2) this.b = null;
-    this.loops = 0;
-    this.ui();
+  // The whole song, from the beginning: a line going round is let go.
+  restart() {
+    SongView.unloop();
+    this.seek(0);
+    SongView.follow(true);
+    if (this.audio.paused) this.play();
   },
-  setB() {
-    const t = this.now;
-    if (this.a != null && t <= this.a + 0.2) return;
-    this.b = t;
-    if (this.a == null) this.a = Math.max(0, t - 5);
-    this.loop = true;
-    this.loops = 0;
-    this.audio.currentTime = this.a;
-    this.ui();
-  },
+  // a and b are the stretch that goes round: Loop line's, or the phrase chosen in Practice or Notes.
   fromA() {
     if (this.a == null) return;
     this.audio.currentTime = this.a;
@@ -456,6 +459,7 @@ const Rec = {
     // looping: ⏮ goes back to the loop's start first
     if (dir < 0 && this.loop && this.a != null && this.now > this.a + 0.5) { this.seek(this.a); return; }
     if (SongView.step(dir)) return;
+    SongView.unloop(); // off to another phrase: don't get pulled back to the line
     const t = this.now;
     const p = dir > 0 ? this.phrases.find(x => x.start > t + 0.2) : [...this.phrases].reverse().find(x => x.start < t - 1);
     if (p) this.seek(p.start - 0.1);
@@ -567,9 +571,6 @@ const Rec = {
     const listening = !(typeof Drill !== 'undefined' && Drill.on) && !(typeof Writer !== 'undefined' && Writer.on);
     $('recListenBtn').classList.toggle('sel', listening);
     $('wrCopyAll').hidden = listening || !Writer.on;
-    $('recA').classList.toggle('sel', this.a != null);
-    $('recB').classList.toggle('sel', this.b != null && this.loop);
-    $('recClearAB').hidden = this.a == null;
     SongView.sync();
     if (typeof SingOver !== 'undefined') SingOver.ui();
     if (typeof Writer !== 'undefined') Writer.render();
@@ -771,10 +772,7 @@ for (const id of ['recRaga', 'recThaat']) $(id).onclick = () => { Rec.use($(id).
 $('recPlay').onclick = () => Rec.toggle();
 $('recPrev').onclick = () => Rec.step(-1);
 $('recNext').onclick = () => Rec.step(1);
-$('recA').onclick = () => Rec.setA();
-$('recB').onclick = () => Rec.setB();
-const toggleLoop = () => { Rec.loop = !Rec.loop && Rec.a != null && Rec.b != null; Rec.ui(); };
-$('recClearAB').onclick = () => Rec.clearAB();
+$('recRestart').onclick = () => Rec.restart();
 $('recSaDown').onclick = () => Rec.setShift(Rec.shift - 1);
 $('recSaUp').onclick = () => Rec.setShift(Rec.shift + 1);
 document.querySelectorAll('[data-speed]').forEach(b => { b.onclick = () => Rec.speed(Number(b.dataset.speed)); });
@@ -814,9 +812,10 @@ Rec.audio.addEventListener('ended', () => { if (Rec.loop && Rec.a != null) Rec.f
 document.addEventListener('keydown', e => {
   if ($('recView').hidden || !Rec.item || e.metaKey || e.ctrlKey || e.defaultPrevented) return;
   if (e.target.closest?.('input, textarea, select, [contenteditable]')) return; // typing notes, or searching
-  // while playing from the keyboard (Settings > Computer keys) the letters play pads: [ ] and \ do Start, End and Loop as well
-  const act = { ' ': () => Rec.toggle(), a: () => Rec.setA(), b: () => Rec.setB(), r: () => Rec.fromA(), l: toggleLoop,
-    '[': () => Rec.setA(), ']': () => Rec.setB(), '\\': toggleLoop,
+  // R restarts the song (in Practice and Notes, the phrase) and L loops the line. While playing from the
+  // keyboard (Settings > Computer keys) the letters play pads: \ loops the line as well
+  const song = !Drill.on && !Writer.on, loop = () => { if (song) SongView.loop(); };
+  const act = { ' ': () => Rec.toggle(), r: () => (song ? Rec.restart() : Rec.fromA()), l: loop, '\\': loop,
     ArrowLeft: () => Rec.seek(Rec.now - 2), ArrowRight: () => Rec.seek(Rec.now + 2) }[e.key];
   if (act) { e.preventDefault(); act(); }
 });

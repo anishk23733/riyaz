@@ -1223,6 +1223,8 @@ button:focus:not(:focus-visible) { outline: none; }
 /* ---------- a recording with the phone upright (songview.js); lyrics for film songs ---------- */
 .song-only { display: none !important; }
 .rec.song.film .song-only:not([hidden]) { display: flex !important; }
+.rec.film #recLine { display: flex !important; align-items: center; } /* whichever way it's held, lyrics showing or not */
+.rec.film #recLine.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 .rec.song #recLyBack[hidden] { display: none !important; }
 @media (orientation: portrait) {
   .rec { padding-top: calc(env(safe-area-inset-top) + 8px); } /* the bottom keeps the usual, smaller margin */
@@ -1245,7 +1247,6 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec.song .rec-sa { margin-left: auto; }
 .rec.song .rec-tools[hidden] { display: none; }
 .rec.song .rec-tools .sn-btn { height: 32px; border-radius: 16px; white-space: nowrap; align-items: center; justify-content: center; }
-.rec.song #recLine.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 .rec.song .rec-stage { flex: 0 0 clamp(96px, 17vh, 190px); order: 1; } /* low, to leave the words room */
 .rec.song:not(.film):not(.drill) .rec-stage { flex: 1 1 auto; } /* no lyrics: the graph takes their room */
 .rec.song .rec-keys { order: 2; }
@@ -1275,8 +1276,9 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec.song .rec-controls #recPrev { order: -5; }
 .rec.song .rec-controls #recPlay { order: -4; }
 .rec.song .rec-controls #recNext { order: -3; }
-.rec.song .rec-controls #recLine { order: -2; align-items: center; }
-.rec.song .rec-controls #recInfo { order: -1; flex: none; }
+.rec.song .rec-controls #recLine { order: -2; }
+.rec.song .rec-controls #recRestart { order: -1; }
+.rec.song .rec-controls #recInfo { order: 0; flex: none; }
 
 /* ---------- the phone upright: the rest of the app ---------- */
 @media (orientation: portrait) and (max-width: 700px) {
@@ -1366,8 +1368,6 @@ button:focus:not(:focus-visible) { outline: none; }
 .rec.lyr:not(.song):not(.drill):not(.writer) .rec-controls { grid-area: controls; }
 .rec.lyr:not(.song):not(.drill):not(.writer) .song-only:not([hidden]) { display: flex !important; }
 .rec.lyr:not(.song) #recLyBack[hidden] { display: none !important; }
-.rec.lyr:not(.song) #recLine { white-space: nowrap; align-items: center; }
-.rec.lyr:not(.song) #recLine.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 @media (max-height: 500px) { .rec.lyr:not(.song) .ly-scroll li > button { font-size: 16px; padding: 5px 4px; } }
 #recLyBtn.sel { background: var(--sa-bg); border-color: var(--accent); color: var(--accent); }
 #recSingBtn.sel { background: #12303d; border-color: #6fd3ff; color: #6fd3ff; }

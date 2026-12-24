@@ -39,7 +39,7 @@ const SingOver = {
     this.attach();
     // the song to sing over
     const want = Rec.item.guide ? 'guide' : Rec.item.music ? 'music' : null;
-    if (want && Rec.track !== want) { this.prevTrack = Rec.track; Rec.setTrack(want); this.setTrack = want; }
+    if (want && Rec.track !== want) { this.prevTrack = Rec.track; Rec.setTrack(want, false); this.setTrack = want; }
     // an iPhone can pause the song while it opens the microphone
     if (playing && Rec.audio.paused) Rec.play();
     if (!this.trusted && !(await this.headphones())) $('soPrompt').hidden = false;
@@ -86,7 +86,7 @@ const SingOver = {
     setAudioSession('playback');
     $('soPrompt').hidden = true;
     // back to what was playing before, unless you've picked another since
-    if (this.setTrack && Rec.item && Rec.track === this.setTrack) Rec.setTrack(this.prevTrack || 'audio');
+    if (this.setTrack && Rec.item && Rec.track === this.setTrack) Rec.setTrack(this.prevTrack || 'audio', false);
     this.setTrack = this.prevTrack = null;
     this.lastI = null;
     this.ui();
@@ -97,9 +97,9 @@ const SingOver = {
     $('recSingBtn').setAttribute('aria-pressed', this.on);
     $('recSingClear').hidden = !this.sung;
     const part = Rec.a != null && Rec.b != null;
-    $('recSingClear').title = part ? 'Clear your voice between the Start and End marks' : 'Clear your voice from the whole song';
+    $('recSingClear').title = part ? 'Clear your voice from the line going round' : 'Clear your voice from the whole song';
   },
-  // Clear what you sang: between the Start and End marks if both are set, else all of it.
+  // Clear what you sang: from the line or phrase going round if there is one, else all of it.
   clear() {
     const m = Rec.mine;
     if (!m) return;

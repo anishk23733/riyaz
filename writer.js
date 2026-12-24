@@ -46,11 +46,12 @@ const Writer = {
     this.showSheet(false, true);
     if (on) {
       // slowed, so the notes can be told apart; put back on the way out unless you change it meanwhile
-      if (Rec.rate === 1) { this.prevRate = 1; Rec.speed(0.5); }
+      if (Rec.rate === 1) { this.prevRate = 1; Rec.speed(0.5, false); }
       this.goLine(this.lineAt(Rec.now));
     } else {
-      if (this.prevRate && Rec.rate === 0.5) Rec.speed(this.prevRate);
+      if (this.prevRate && Rec.rate === 0.5) Rec.speed(this.prevRate, false);
       this.prevRate = null;
+      Rec.clearAB(); // its line stops going round
     }
     Rec.ui();
     SongView.turn(); // the graph's room changes, and the pads (all twelve notes while writing)
