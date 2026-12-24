@@ -332,8 +332,9 @@ def suggest(row, sung):
             c = best[i][0] + size.get(k, 2.2 + 1.8 * (k - 5)) + (seam(i) if i else 0)
             if k > 3 and sum(len(re.findall('[aeiou]+', w['say'])) for w in ws[i:j]) > 6:  # four long words
                 c += 1.2
-            if sum(w['dur'] for w in ws[i:j]) < 1:  # over before it can be sung back
-                c += 1
+            long = sum(w['dur'] for w in ws[i:j])
+            if long < 1:  # over before it can be sung back
+                c += 1 if long > 0.75 else 3
             if k == 1 and ws[i]['held'] > 1.2:
                 c -= 0.8
             if best[j] is None or c < best[j][0]:
